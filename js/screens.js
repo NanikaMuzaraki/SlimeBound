@@ -21,11 +21,11 @@ Object.assign(UI.views, {
     return `<div class="panel wide">${head(`${G.floor}. ${m.def.name}`, `<em>${m.rooms.filter(r => r.seen && r.type !== 'secret').length} of ${m.rooms.filter(r => r.type !== 'secret').length} rooms found</em>`, this.args.pause ? 'back' : 'close')}<div class="mapwrap"><canvas id="bigmap" class="px" width="107" height="78"></canvas><section><h3>Rooms</h3><ul class="legend">${seen.map(t => `<li><i style="background:${ROOM_INFO[t][1]}"></i>${ROOM_INFO[t][0]}</li>`).join('')}</ul><h3>Goal</h3><p>${World.goal().split('|').join('<br>')}</p><p class="dim">${left ? 'Red rooms still have monsters in them.' : 'Every room you have found is clear.'}</p></section></div></div>`;
   },
   npc({ o }) {
-    const n = NPCS[o.npc], p = G.p, art = OBJ['npc_' + n.art]; let say = this.args.say || n.hello, opts = '';
-    if (o.npc === 'elder') { if (G.floor === 8 && !o.gift) opts += '<button class="btn go" data-a="npc:gift">I am going down there</button>'; opts += `<button class="btn ${G.floor === 8 ? '' : 'go'}" data-a="npc:tip">Any advice?</button>`; }
-    if (o.npc === 'guardian') { const b = p.bounty; opts += b && b.floor === G.floor ? `<p>${b.text}${b.done ? ' (done)' : ` (${b.n}/${b.need})`}</p>` : o.offer ? `<p>${o.offer.text}.<br><span class="dim">Reward: ${World.REWARD[o.offer.reward]}</span></p><button class="btn go" data-a="npc:accept">I will do it</button>` : '<button class="btn go" data-a="npc:ask">What do you need?</button>'; }
+    const n = NPCS[o.npc], p = G.p, m = G.own(o), art = OBJ['npc_' + n.art]; let say = m.say || n.hello, opts = '';
+    if (o.npc === 'elder') { if (G.floor === 8 && !m.gift) opts += '<button class="btn go" data-a="npc:gift">I am going down there</button>'; opts += `<button class="btn ${G.floor === 8 ? '' : 'go'}" data-a="npc:tip">Any advice?</button>`; }
+    if (o.npc === 'guardian') { const b = p.bounty; opts += b && b.floor === G.floor ? `<p>${b.text}${b.done ? ' (done)' : ` (${b.n}/${b.need})`}</p>` : m.offer ? `<p>${m.offer.text}.<br><span class="dim">Reward: ${World.REWARD[m.offer.reward]}</span></p><button class="btn go" data-a="npc:accept">I will do it</button>` : '<button class="btn go" data-a="npc:ask">What do you need?</button>'; }
     if (o.npc === 'keeper') opts += `<div class="trades">${TRADES.map(([a, b], i) => `<button class="btn trade" data-a="trade:${i}" ${Craft.can(a) ? '' : 'disabled'}>${Object.entries(a).map(([k, v]) => this.res(k, v)).join('')}<b>&gt;</b>${Object.entries(b).map(([k, v]) => this.res(k, v)).join('')}</button>`).join('')}</div>`;
-    if (o.npc === 'ancient') opts += o.taught ? '<p class="dim">The Ancient Slime is already half asleep.</p>' : `<p>Choose one skill to improve, free of charge.</p>${p.slots.filter(id => id && p.skills[id] < 5).map(id => `<button class="btn" data-a="teach:${id}">${iconHTML(ABILITIES[id].icon, ABILITIES[id].color)}${ABILITIES[id].name} <small>level ${p.skills[id]} to ${p.skills[id] + 1}</small></button>`).join('') || '<p class="dim">There is nothing left to teach you.</p>'}`;
+    if (o.npc === 'ancient') opts += m.taught ? '<p class="dim">The Ancient Slime is already half asleep.</p>' : `<p>Choose one skill to improve, free of charge.</p>${p.slots.filter(id => id && p.skills[id] < 5).map(id => `<button class="btn" data-a="teach:${id}">${iconHTML(ABILITIES[id].icon, ABILITIES[id].color)}${ABILITIES[id].name} <small>level ${p.skills[id]} to ${p.skills[id] + 1}</small></button>`).join('') || '<p class="dim">There is nothing left to teach you.</p>'}`;
     return `<div class="panel talk"><img class="px" src="${art.toDataURL()}" style="width:${art.width * 3}px" alt=""><section><h2>${n.name}</h2><p class="say">${say}</p><div class="opts">${opts}<button class="btn" data-a="close">Leave</button></div></section></div>`;
   },
   craft() {
@@ -49,14 +49,8 @@ Object.assign(UI, {
 });
 Object.assign(UI.act, {
   mode(k) { if (!Modes.open(k)) return; this.show('select', { mode: k }); }, trialel(e) { this.args.el = e; this.redraw(); }, jtab(t) { this.args.tab = t; this.redraw(); },
-  npc(a) {
-    const o = this.args.o, p = G.p; if (a === 'tip') { const T = NPCS.elder.tips; o.tip = ((o.tip ?? -1) + 1) % T.length; this.args.say = T[o.tip].replace('{devour}', Input.label('devour')); }
-    if (a === 'gift') { o.gift = 1; p.heal(p.maxHp); p.potions = Math.min(5, p.potions + 2); Snd.play('potion'); this.args.say = 'I thought so. Drink this, and take two for the road. You were always going to go back.'; }
-    if (a === 'ask') { o.offer = World.offer(); this.args.say = 'It is a small thing. My legs are statues.'; } if (a === 'accept') { p.bounty = o.offer; this.args.say = 'Good. I will know when it is done.'; Snd.play('pickup'); } this.redraw();
-  },
-  trade(i) { const [a, b] = TRADES[i]; if (!Craft.can(a)) return; Craft.pay(a); for (const k in b) Craft.add(k, b[k]); Snd.play('gold'); this.args.say = pick(['Exact. Good.', 'A fair trade.', 'It hums less now. Thank you.']); this.redraw(); },
-  teach(id) { const p = G.p, o = this.args.o; if (o.taught || p.skills[id] >= 5) return; o.taught = 1; p.skills[id]++; Snd.play('level'); this.args.say = `${ABILITIES[id].name}. Yes. Like that, but with more of yourself in it.`; this.redraw(); },
-  make(i) { Craft.make(+i); this.redraw(); }, temper(s) { Craft.temper(s); this.redraw(); },
+  npc(a) { order('npc', G.oid(this.args.o), a); this.redraw(); }, trade(i) { order('trade', G.oid(this.args.o), +i); this.redraw(); }, teach(id) { order('teach', G.oid(this.args.o), id); this.redraw(); },
+  make(i) { order('make', +i); this.redraw(); }, temper(s) { order('temper', s); this.redraw(); },
   storynext() { if (++this.args.i >= INTRO.length) return this.act.storyend.call(this); this.show('story', this.args); }, storyend() { Save.data.seenIntro = true; Save.write(); this.args.done(); },
   copysave() { const t = $('#savetext'); t.select(); const ok = () => { this.args.msg = 'Copied.'; this.args.bad = 0; this.redraw(); }; if (navigator.clipboard) navigator.clipboard.writeText(t.value).then(ok, () => { document.execCommand('copy'); ok(); }); else { document.execCommand('copy'); ok(); } },
   loadsave() { try { Save.importText($('#savetext').value); Snd.volumes(); this.args.msg = 'Restored.'; this.args.bad = 0; } catch (e) { this.args.msg = 'That text is not a SLIMEBOUND save. Nothing was changed.'; this.args.bad = 1; } this.redraw(); },

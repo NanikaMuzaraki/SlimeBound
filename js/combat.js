@@ -10,7 +10,7 @@ const Combat = {
     const p = G.p, el = o.el || 'none'; let d = p.atk * o.mul * (o.skill ? 1 + p.m.skillDmg : 1) * p.elemMult(el) * (p.rageT ? 1.3 : 1) * rand(.9, 1.1);
     if (e.el && el === e.el) d *= .5; if ((el === 'fire' && e.el === 'ice') || (el === 'ice' && e.el === 'fire')) d *= 1.5;
     if (e.freezeT > 0) d *= p.path('ice') === 5 ? 1.6 : 1.2;
-    const crit = chance(p.crit); if (crit) d *= p.critDmg;
+    e.by = p; const crit = chance(p.crit); if (crit) d *= p.critDmg;
     d *= 100 / (100 + e.def * 5); if (e.affix === 'shielded' && e.guard > 0) { e.guard--; d *= .3; FX.num(e.x, e.y - e.h - 6, 'BLOCK', '#8ab4ff'); }
     d = Math.max(1, Math.round(d)); e.hp -= d; p.stats.dealt += d; e.flash = .1; e.alert = true;
     FX.num(e.x, e.y - e.h, crit ? d + '!' : d, crit ? '#ffe14a' : ELEMENTS[el].color, crit ? 2 : 1); Snd.play(crit ? 'crit' : 'hit');
@@ -26,7 +26,7 @@ const Combat = {
     if (chance(m.shock) && !o.chain) this.chain(e, 2, .4);
   },
   apply(e, el, n = 1) {
-    const p = G.p;
+    const p = e.by = G.p;
     if (el === 'fire') { e.burnT = 3; e.burnD = p.atk * .3 * p.elemMult('fire'); }
     if (el === 'poison') { e.poiT = 5; e.poiN = Math.min(8, e.poiN + n); e.poiD = p.atk * .1 * p.elemMult('poison'); }
     if (el === 'ice') { e.chillT = 2.5; e.chillN += n; if (e.chillN >= 3) this.freeze(e, 1.2); }
@@ -40,51 +40,51 @@ const Combat = {
   kill(e) {
     if (e.dead) return; e.dead = true; const p = G.p; p.stats.kills++;
     Snd.play(e.boss ? 'bossdie' : 'die'); FX.corpse(e.sprite(), e.x, e.y + 2, e.scale); FX.burst(e.x, e.y - e.h / 2, e.color, e.boss ? 60 : 12, e.boss ? 170 : 90); if (!e.boss) G.hitstop(.025);
-    const s = Save.data; s.bestiary[e.type] = (s.bestiary[e.type] || 0) + 1; Progress.kills();
+    G.everyone(() => Save.rec('bestiary', e.type, 1));
     if (p.m.explode && !e.boss) { FX.ring(e.x, e.y, 36, '#ff8a3c', .25, 3); Snd.play('explode'); for (const o of [...G.enemies]) if (!o.dead && dist(o.x, o.y, e.x, e.y) < 36 + o.r) this.raw(o, p.atk * p.m.explode, '#ffb03c'); }
     if (p.path('fire') >= 4 && e.burnT > 0) { FX.ring(e.x, e.y, 42, '#ff5a3c', .3, 3); FX.burst(e.x, e.y, '#ffb03c', 14, 120); for (const o of [...G.enemies]) if (!o.dead && dist(o.x, o.y, e.x, e.y) < 42 + o.r) { this.raw(o, p.atk * .8 * p.elemMult('fire'), '#ffb03c'); this.apply(o, 'fire'); } }
     if (p.path('poison') === 5 && e.poiT > 0) for (const o of G.enemies) if (!o.dead && dist(o.x, o.y, e.x, e.y) < 70) { this.apply(o, 'poison', Math.ceil(e.poiN / 2)); FX.bolt(e.x, e.y - 6, o.x, o.y - 6, '#c98af0'); }
     if (e.affix === 'volcanic') for (let i = 0; i < 8; i++) this.shoot({ x: e.x, y: e.y, a: i / 8 * TAU, spd: 75, dmg: e.atk * .7, el: 'fire', kind: 'orb' });
     if (e.def0.puddle) this.zone({ x: e.x, y: e.y, r: 20, t: 3.5, kind: 'poison', el: 'poison', dmg: e.atk * .25, mine: false });
-    if (ENEMIES[e.type]) { World.count('kill', e.type); if ((e.elite || e.def0.rare) && !e.eaten) World.husk(e); else if (e.elite) World.count('husk'); }
+    if (ENEMIES[e.type]) { G.everyone(() => World.count('kill', e.type)); if ((e.elite || e.def0.rare) && !e.eaten) World.husk(e); else if (e.elite) G.everyone(() => World.count('husk')); }
     Items.dropFor(e); if (e.boss) G.bossDied(e);
   },
-  shoot(o) { const s = this.shots.get(); s.hit.clear(); Object.assign(s, { vx: Math.cos(o.a) * o.spd, vy: Math.sin(o.a) * o.spd, r: 4, life: 3, pierce: 0, mine: false, el: 'none', kind: 'orb', home: 0, mul: 1, skill: false, dmg: 0, t: 0, zone: null, web: 0 }, o); s.color = o.color || ELEMENTS[s.el].color; return s; },
-  zone(o) { const z = { t: 3, kind: 'poison', mul: 0, dmg: 0, el: 'none', tick: rand(.1, .3), mine: true, age: 0, ...o }; z.max = z.t; if (this.zones.length > 45) this.zones.shift(); this.zones.push(z); return z; },
+  shoot(o) { const s = this.shots.get(); s.hit.clear(); Object.assign(s, { vx: Math.cos(o.a) * o.spd, vy: Math.sin(o.a) * o.spd, r: 4, life: 3, pierce: 0, mine: false, el: 'none', kind: 'orb', home: 0, mul: 1, skill: false, dmg: 0, t: 0, zone: null, web: 0, p: G.p, nid: 0 }, o); s.color = o.color || ELEMENTS[s.el].color; return s; },
+  zone(o) { const z = { t: 3, kind: 'poison', mul: 0, dmg: 0, el: 'none', tick: rand(.1, .3), mine: true, age: 0, p: G.p, ...o }; z.max = z.t; if (this.zones.length > 45) this.zones.shift(); this.zones.push(z); return z; },
   /* Enemy telegraphs: circle fills up, then lands. */
   circle(x, y, r, delay, dmg, el = 'none', cb) { this.hazards.push({ type: 'circle', x, y, r, t: 0, delay, dmg, el, cb }); },
   shockwave(x, y, max, spd, dmg, el = 'none', delay = 0) { this.hazards.push({ type: 'wave', x, y, r: 6, max, spd, dmg, el, t: -delay }); },
   laser(b, a, rot, dur, dmg, warn = .9) { this.hazards.push({ type: 'laser', src: b, a, rot, dur, dmg, warn, t: 0, len: 0 }); },
   strike(x, y, delay, dmg) { this.circle(x, y, 17, delay, dmg, 'thunder', () => { FX.bolt(x + rand(-10, 10), y - 130, x, y); Snd.play('zap'); }); },
-  lob(x0, y0, x1, y1, dur, color, cb, size = 5) { this.lobs.push({ x0, y0, x1, y1, dur, color, cb, size, t: 0 }); },
+  lob(x0, y0, x1, y1, dur, color, cb, size = 5) { this.lobs.push({ x0, y0, x1, y1, dur, color, cb, size, t: 0, p: G.p }); },
   update(dt) {
-    const p = G.p, map = G.map;
+    const P = G.players, map = G.map, here = q => P.includes(q);
     for (const s of this.shots.items) {
-      if (!s.on) continue; s.life -= dt; s.t += dt; if (s.life <= 0) { s.on = false; continue; }
-      if (s.home) { const tg = s.mine ? G.nearest(s.x, s.y, 120) : p; if (tg) { const a = Math.atan2(s.vy, s.vx), sp = Math.hypot(s.vx, s.vy), n = a + clamp(angDiff(a, Math.atan2(tg.y - 5 - s.y, tg.x - s.x)), -s.home * dt, s.home * dt); s.vx = Math.cos(n) * sp; s.vy = Math.sin(n) * sp; } }
+      if (!s.on) continue; if (s.mine && !here(s.p)) { s.on = false; continue; } s.life -= dt; s.t += dt; if (s.life <= 0) { s.on = false; continue; }
+      if (s.home) { const tg = s.mine ? G.nearest(s.x, s.y, 120) : G.closest(s.x, s.y); if (tg) { const a = Math.atan2(s.vy, s.vx), sp = Math.hypot(s.vx, s.vy), n = a + clamp(angDiff(a, Math.atan2(tg.y - 5 - s.y, tg.x - s.x)), -s.home * dt, s.home * dt); s.vx = Math.cos(n) * sp; s.vy = Math.sin(n) * sp; } }
       s.x += s.vx * dt; s.y += s.vy * dt;
       if (map.solid(Math.floor(s.x / TILE), Math.floor((s.y + 4) / TILE), 1)) { s.on = false; FX.burst(s.x, s.y, s.color, 4, 40); if (s.mine) map.breakCrack(s.x, s.y, 6); continue; }
       if (s.el === 'fire' && chance(dt * 20)) FX.part(s.x, s.y, 0, -10, .3, '#ffb03c', 2);
       if (s.mine) {
         G.hitProps(s.x, s.y, 3);
-        for (const e of G.enemies) if (!e.dead && !(e.spawnT > 0) && !s.hit.has(e) && dist(s.x, s.y, e.x, e.y - e.h * .4) < s.r + e.r + 2) { s.hit.add(e); this.hit(e, { mul: s.mul, el: s.el, kb: 60, fx: s.x - s.vx, fy: s.y - s.vy, skill: s.skill, noProc: s.noProc, apply: s.noProc ? s.el : null }); if (s.pierce-- <= 0) { s.on = false; break; } }
-      } else if (dist(s.x, s.y, p.x, p.y - 5) < s.r + p.r - 1 && !p.air && p.dashT <= 0 && !p.dead) { if (p.hurt(s.dmg, s.el, { x: s.x - s.vx, y: s.y - s.vy, hp: 0 }) && s.web) p.webT = s.web; if (p.inv > 0) { s.on = false; FX.burst(s.x, s.y, s.color, 5, 50); } }
+        for (const e of G.enemies) if (!e.dead && !(e.spawnT > 0) && !s.hit.has(e) && dist(s.x, s.y, e.x, e.y - e.h * .4) < s.r + e.r + 2) { s.hit.add(e); G.as(s.p, () => this.hit(e, { mul: s.mul, el: s.el, kb: 60, fx: s.x - s.vx, fy: s.y - s.vy, skill: s.skill, noProc: s.noProc, apply: s.noProc ? s.el : null })); if (s.pierce-- <= 0) { s.on = false; break; } }
+      } else for (const p of P) if (s.on && dist(s.x, s.y, p.x, p.y - 5) < s.r + p.r - 1 && !p.air && p.dashT <= 0 && !p.dead) { if (p.hurt(s.dmg, s.el, { x: s.x - s.vx, y: s.y - s.vy, hp: 0 }) && s.web) p.webT = s.web; if (p.inv > 0) { s.on = false; FX.burst(s.x, s.y, s.color, 5, 50); } }
     }
     for (const z of this.zones) {
-      z.t -= dt; z.age += dt; z.tick -= dt; if (z.follow) { z.x = z.follow.x; z.y = z.follow.y; } if (z.vx) { z.x += z.vx * dt; z.y += z.vy * dt; }
+      if (z.mine && !here(z.p)) { z.t = 0; continue; } z.t -= dt; z.age += dt; z.tick -= dt; if (z.follow) { z.x = z.follow.x; z.y = z.follow.y; } if (z.vx) { z.x += z.vx * dt; z.y += z.vy * dt; }
       if (z.tick > 0) { if (z.mine && z.slow) for (const e of G.enemies) if (dist(z.x, z.y, e.x, e.y) < z.r + 4) e.slowT = Math.max(e.slowT, .25); continue; } z.tick = z.every || .5;
-      if (z.mine) { for (const e of [...G.enemies]) if (!e.dead && dist(z.x, z.y, e.x, e.y) < z.r + e.r * .6) this.hit(e, { mul: z.mul, el: z.el, noProc: true, apply: z.el, skill: z.skill, noLeech: true }); }
-      else if (!p.air && !p.dead && dist(z.x, z.y, p.x, p.y) < z.r + 2) { if (z.kind === 'web') p.webT = .6; else if (p.dashT <= 0 && p.hurtT <= 0) { p.dot(z.dmg * (1 - p.res[z.el])); if (z.el === 'poison') p.poiT = 1.2; } }
+      if (z.mine) { G.as(z.p, () => { for (const e of [...G.enemies]) if (!e.dead && dist(z.x, z.y, e.x, e.y) < z.r + e.r * .6) this.hit(e, { mul: z.mul, el: z.el, noProc: true, apply: z.el, skill: z.skill, noLeech: true }); }); }
+      else for (const p of P) if (!p.air && !p.dead && dist(z.x, z.y, p.x, p.y) < z.r + 2) { if (z.kind === 'web') p.webT = .6; else if (p.dashT <= 0 && p.hurtT <= 0) { p.dot(z.dmg * (1 - p.res[z.el])); if (z.el === 'poison') p.poiT = 1.2; } }
     }
     this.zones = this.zones.filter(z => z.t > 0);
     for (const h of [...this.hazards]) {
       h.t += dt;
-      if (h.type === 'circle' && h.t >= h.delay) { h.done = true; if (h.cb) h.cb(h); FX.ring(h.x, h.y, h.r, ELEMENTS[h.el].color, .25, 3); FX.burst(h.x, h.y, h.el === 'none' ? '#c8c0b0' : ELEMENTS[h.el].color, 10, 90); G.shake(2); if (h.dmg && dist(h.x, h.y, p.x, p.y) < h.r + 3) p.hurt(h.dmg, h.el, { x: h.x, y: h.y, hp: 0 }); }
-      if (h.type === 'wave' && h.t > 0) { h.r += h.spd * dt; if (h.r > h.max) h.done = true; const d = dist(h.x, h.y, p.x, p.y); if (Math.abs(d - h.r) < 6 && map.los(h.x, h.y, p.x, p.y, 1)) p.hurt(h.dmg, h.el, { x: h.x, y: h.y, hp: 0 }); }
-      if (h.type === 'laser') { if (h.src.dead || h.t > h.warn + h.dur) { h.done = true; continue; } h.x = h.src.x; h.y = h.src.y - (h.src.type === 'core' ? 0 : 10); const on = h.t > h.warn; if (on) h.a += h.rot * dt; let L = 0; const cx = Math.cos(h.a), cy = Math.sin(h.a); while (L < 340 && !map.solid(Math.floor((h.x + cx * L) / TILE), Math.floor((h.y + cy * L) / TILE), 1)) L += 5; h.len = L; if (on) { const dx = p.x - h.x, dy = p.y - 4 - h.y, al = dx * cx + dy * cy; if (al > 0 && al < L && Math.abs(-dx * cy + dy * cx) < 5 + p.r * .5) p.hurt(h.dmg, 'none', { x: h.x, y: h.y, hp: 0 }); if (chance(dt * 30)) FX.burst(h.x + cx * L, h.y + cy * L, '#ff8a9a', 2, 60); } }
+      if (h.type === 'circle' && h.t >= h.delay) { h.done = true; if (h.cb) h.cb(h); FX.ring(h.x, h.y, h.r, ELEMENTS[h.el].color, .25, 3); FX.burst(h.x, h.y, h.el === 'none' ? '#c8c0b0' : ELEMENTS[h.el].color, 10, 90); G.shake(2); if (h.dmg) for (const p of P) if (dist(h.x, h.y, p.x, p.y) < h.r + 3) p.hurt(h.dmg, h.el, { x: h.x, y: h.y, hp: 0 }); }
+      if (h.type === 'wave' && h.t > 0) { h.r += h.spd * dt; if (h.r > h.max) h.done = true; for (const p of P) if (Math.abs(dist(h.x, h.y, p.x, p.y) - h.r) < 6 && map.los(h.x, h.y, p.x, p.y, 1)) p.hurt(h.dmg, h.el, { x: h.x, y: h.y, hp: 0 }); }
+      if (h.type === 'laser') { if (h.src.dead || h.t > h.warn + h.dur) { h.done = true; continue; } h.x = h.src.x; h.y = h.src.y - (h.src.type === 'core' ? 0 : 10); const on = h.t > h.warn; if (on) h.a += h.rot * dt; let L = 0; const cx = Math.cos(h.a), cy = Math.sin(h.a); while (L < 340 && !map.solid(Math.floor((h.x + cx * L) / TILE), Math.floor((h.y + cy * L) / TILE), 1)) L += 5; h.len = L; if (on) { for (const p of P) { const dx = p.x - h.x, dy = p.y - 4 - h.y, al = dx * cx + dy * cy; if (al > 0 && al < L && Math.abs(-dx * cy + dy * cx) < 5 + p.r * .5) p.hurt(h.dmg, 'none', { x: h.x, y: h.y, hp: 0 }); } if (chance(dt * 30)) FX.burst(h.x + cx * L, h.y + cy * L, '#ff8a9a', 2, 60); } }
     }
     this.hazards = this.hazards.filter(h => !h.done);
-    for (const l of [...this.lobs]) { l.t += dt; if (l.t >= l.dur) { l.done = true; l.cb(l.x1, l.y1); } }
+    for (const l of [...this.lobs]) { l.t += dt; if (l.t >= l.dur) { l.done = true; if (here(l.p)) G.as(l.p, () => l.cb(l.x1, l.y1)); } }
     this.lobs = this.lobs.filter(l => !l.done);
   },
   drawGround(g, cam, t) {

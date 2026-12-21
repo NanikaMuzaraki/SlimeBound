@@ -146,14 +146,15 @@ class Dungeon {
     return hit;
   }
   los(x1, y1, x2, y2, mode = 1) { const d = dist(x1, y1, x2, y2), n = Math.ceil(d / 6); for (let i = 1; i < n; i++) if (this.solid(Math.floor(lerp(x1, x2, i / n) / TILE), Math.floor(lerp(y1, y2, i / n) / TILE), mode)) return false; return true; }
+  /* Walking distance to the nearest starting tile: computeFlow(x, y) or a list of [x, y]. */
   computeFlow(tx, ty, max = 26) {
-    const f = this.flow, q = this.flowQ; f.fill(-1); let h = 0, t = 0; const s = this.idx(tx, ty); f[s] = 0; q[t++] = s;
+    const f = this.flow, q = this.flowQ; f.fill(-1); let h = 0, t = 0; for (const [x, y] of Array.isArray(tx) ? tx : [[tx, ty]]) { const s = this.idx(x, y); if (f[s]) { f[s] = 0; q[t++] = s; } }
     while (h < t) { const c = q[h++], d = f[c]; if (d >= max) continue; const x = c % this.w, y = (c / this.w) | 0; for (const [dx, dy] of DIRS) { const i = c + dx + dy * this.w; if (f[i] < 0 && !this.solid(x + dx, y + dy, 0)) { f[i] = d + 1; q[t++] = i; } } }
   }
-  /* Direction toward the player: straight if clear, otherwise along the flow field. */
+  /* Direction toward the player: straight if the whole body fits through, otherwise along the flow field. */
   steer(e, p, mode) {
     const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1;
-    if (mode || this.los(e.x, e.y, p.x, p.y, 0)) return [dx / d, dy / d];
+    const r = Math.min(e.br || e.r, 7), ox = -dy / d * r, oy = dx / d * r; if (mode || (this.los(e.x + ox, e.y + oy, p.x + ox, p.y + oy, 0) && this.los(e.x - ox, e.y - oy, p.x - ox, p.y - oy, 0) && this.los(e.x, e.y, p.x, p.y, 0))) return [dx / d, dy / d];
     const x = Math.floor(e.x / TILE), y = Math.floor(e.y / TILE); let best = this.flow[this.idx(x, y)], bx = 0, by = 0; if (best < 0) best = 9999;
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { if (!i && !j) continue; if (i && j && (this.solid(x + i, y) || this.solid(x, y + j))) continue; if (this.solid(x + i, y + j)) continue; const v = this.flow[this.idx(x + i, y + j)]; if (v >= 0 && v < best) { best = v; bx = i; by = j; } }
     if (!bx && !by) return [dx / d, dy / d];
@@ -168,7 +169,7 @@ class Dungeon {
   breakCrack(px, py, rad) {
     for (const r of this.rooms) if (r.cracks && r.cracks.some(([x, y]) => dist(px, py, x * TILE + 8, y * TILE + 8) < rad + 12)) {
       for (const [x, y] of r.cracks) { this.t[this.idx(x, y)] = T_FLOOR; FX.burst(x * TILE + 8, y * TILE + 8, '#8f88ad', 10, 80); }
-      r.cracks = null; G.shake(4); Snd.play('secret'); UI.toast('A hidden passage!', 'eye', '#c98af0'); Progress.unlock('secret');
+      r.cracks = null; G.shake(4); Snd.play('secret'); UI.toast('A hidden passage!', 'eye', '#c98af0'); G.everyone(() => Progress.unlock('secret'));
     }
   }
   draw(g, cam, W, H, t, dt) {

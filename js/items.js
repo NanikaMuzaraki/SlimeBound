@@ -5,7 +5,7 @@ const Items = {
   mods(it) { const o = {}, d = EQUIPMENT[it.id]; for (const k in d.mods) { const v = d.mods[k] * RARITY_MULT[it.r]; o[k] = STAT_INFO[k][1] ? Math.round(v * 1000) / 1000 : Math.round(v * 10) / 10; } return o; },
   price: it => RARITY_PRICE[it.r], sell: it => Math.round(RARITY_PRICE[it.r] * .2),
   give(it) {
-    const p = G.p, d = EQUIPMENT[it.id]; Snd.play('pickup'); Save.data.items[it.id] = 1;
+    const p = G.p, d = EQUIPMENT[it.id]; Snd.play('pickup'); Save.rec('items', it.id);
     if (!p.equip[d.slot]) { p.equip[d.slot] = it; p.recalc(); UI.toast(`Equipped ${d.name}`, d.icon, RARITY[it.r].color); }
     else if (p.bag.length >= 12) { const g = this.sell(it); this.gold(g); UI.toast(`Bag full: ${d.name} sold for ${g} gold`, 'coin', '#ffd35a'); }
     else { p.bag.push(it); UI.toast(`${d.name} (${RARITY[it.r].name}) - open the bag with ${Input.label('inventory')}`, d.icon, RARITY[it.r].color); }
@@ -35,7 +35,7 @@ const Items = {
       case 'potion': if (p.potions >= 5) { p.heal(p.maxHp * .25); Snd.play('potion'); } else { p.potions++; Snd.play('pickup'); UI.toast(`Health potion - drink with ${Input.label('potion')}`, 'potion', '#ff5a6e'); } break;
       case 'crystal': p.crystals++; Snd.play('pickup'); UI.toast('Evolution crystal', 'crystal', '#7ef0e0'); break;
       case 'shard': p.shards++; Snd.play('pickup'); UI.toast('Primordial shard: the last evolution needs one', 'gem', '#ffb03c'); break;
-      case 'material': p.materials++; Snd.play('pickup'); Progress.pending.push('mutation'); break;
+      case 'material': p.materials++; Snd.play('pickup'); p.pending.push('mutation'); break;
       case 'part': { const d = PARTS[k.part]; p.parts[k.part] = (p.parts[k.part] || 0) + 1; Snd.play('gold'); FX.text(p.x, p.y - 26, '+' + d.name, d.color); break; }
       case 'iron': p.ironT = 60; Snd.play('potion'); break; case 'moss': p.mossT = 60; Snd.play('potion'); break;
       case 'rage': p.rageT = 30; Snd.play('potion'); UI.toast('+30% damage for 30 seconds', 'sword', '#ff5a6e'); break;
@@ -43,12 +43,15 @@ const Items = {
       case 'equip': this.give(k.it); break;
     }
   },
+  /* Loot is never fought over: in a party everyone gets a copy. */
+  share(k) { G.everyone(() => this.collect(G.coop && k.it ? { ...k, it: { ...k.it, uid: this.uid++ } } : k)); },
   update(dt) {
-    const p = G.p, rad = 30 * (1 + p.m.magnet); for (const k of G.pickups) {
+    for (const k of G.pickups) {
+      const p = G.closest(k.x, k.y) || G.me, rad = 30 * (1 + p.m.magnet);
       k.t += dt; if (Math.abs(k.vx) + Math.abs(k.vy) > 2) { G.map.move(k, k.vx * dt, k.vy * dt, 1); k.vx *= Math.exp(-4 * dt); k.vy *= Math.exp(-4 * dt); }
       if (k.t < .35 || p.dead) continue; const d = dist(k.x, k.y, p.x, p.y - 3);
       if (k.pull || d < rad) { k.pull = true; k.spd = Math.min(420, (k.spd || 60) + 600 * dt); const q = Math.min(1, k.spd * dt / (d || 1)); k.x += (p.x - k.x) * q; k.y += (p.y - 3 - k.y) * q; }
-      if (d < p.r + 5) { k.done = true; this.collect(k); }
+      if (d < p.r + 5) { k.done = true; this.share(k); }
     }
     G.pickups = G.pickups.filter(k => !k.done);
   },

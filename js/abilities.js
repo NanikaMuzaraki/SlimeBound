@@ -5,7 +5,7 @@ const Abilities = {
   cooldown(id, p = G.p) { return ABILITIES[id].cd * (1 - p.cdr) * (1 - .06 * ((p.skills[id] || 1) - 1)); },
   attack(p) {
     p.step = p.comboT ? (p.step + 1) % 3 : 0; const S = COMBO[p.step]; p.cd.attack = .5 / p.atkSpd * S.delay; p.comboT = p.cd.attack + .7; let a = p.aim;
-    if (!/^Mouse/.test(Save.data.binds.attack)) { const n = G.nearest(p.x, p.y, 110); a = n ? Math.atan2(n.y - p.y, n.x - p.x) : Math.hypot(p.vx, p.vy) > 10 ? Math.atan2(p.vy, p.vx) : a; }
+    if (p.ctl.auto) { const n = G.nearest(p.x, p.y, 110); a = n ? Math.atan2(n.y - p.y, n.x - p.x) : Math.hypot(p.vx, p.vy) > 10 ? Math.atan2(p.vy, p.vx) : a; }
     p.combo++; p.swing = { t: 0, a, dir: p.combo % 2 ? 1 : -1, heavy: S.heavy }; if (S.hop && Math.cos(a) * p.vx + Math.sin(a) * p.vy >= 0) { p.kx += Math.cos(a) * S.hop; p.ky += Math.sin(a) * S.hop; } p.angryT = .3; p.squashV = -3; Snd.play('attack' + (p.el === 'none' ? '' : p.el));
     this.strike(p, a, S.mul, S.heavy); if (p.m.twin) G.after(.1, () => { if (!p.dead) { p.swing = { t: 0, a, dir: p.combo % 2 ? -1 : 1 }; this.strike(p, a, .5); } });
     const n = p.m.shards; for (let i = 0; i < n; i++) Combat.shoot({ x: p.x, y: p.y - 6, a: a + (i - (n - 1) / 2) * .22, spd: 210, life: .8, mul: .4, mine: true, el: p.el, color: SLIME_PAL[p.pal][3] });
@@ -15,7 +15,7 @@ const Abilities = {
   },
   /* Ranged secondary attack, one version per element. */
   spit(p) {
-    p.cd.spit = SPIT.cd * (1 - p.cdr) / Math.sqrt(p.atkSpd); p.squashV = 4; p.angryT = .25; const a = p.aim, m = G.mouseWorld(), o = { x: p.x, y: p.y - 6, mine: true, skill: true, color: SLIME_PAL[p.pal][3] }; Snd.play(p.el === 'none' || p.el === 'poison' ? 'shoot' : 'attack' + p.el);
+    p.cd.spit = SPIT.cd * (1 - p.cdr) / Math.sqrt(p.atkSpd); p.squashV = 4; p.angryT = .25; const a = p.aim, m = p.ctl.mouse(), o = { x: p.x, y: p.y - 6, mine: true, skill: true, color: SLIME_PAL[p.pal][3] }; Snd.play(p.el === 'none' || p.el === 'poison' ? 'shoot' : 'attack' + p.el);
     if (p.el === 'fire') Combat.shoot({ ...o, a, spd: 220, life: .9, r: 7, mul: 1.35, el: 'fire', pierce: 2 });
     else if (p.el === 'ice') for (const k of [-.14, 0, .14]) Combat.shoot({ ...o, a: a + k, spd: 270, life: .8, r: 4, mul: .55, el: 'ice', kind: 'shard', pierce: 1 });
     else if (p.el === 'thunder') for (const k of [0, .1]) G.after(k, () => Combat.shoot({ ...o, x: p.x, y: p.y - 6, a, spd: 380, life: .6, r: 4, mul: .7, el: 'thunder', pierce: 3 }));
@@ -57,7 +57,7 @@ const Abilities = {
   },
   use(p, i) {
     const id = p.slots[i]; if (!id || p.air || p.dashT > 0) return; if (p.cd['s' + i] > 0) return Snd.play('deny');
-    p.cd['s' + i] = this.cooldown(id); p.angryT = .4; p.squashV = 5; this.cast[id].call(this, p, this.dmg(id), G.mouseWorld());
+    p.cd['s' + i] = this.cooldown(id); p.angryT = .4; p.squashV = 5; this.cast[id].call(this, p, this.dmg(id), p.ctl.mouse());
   },
   devour(p) {
     if (p.air) return; if (p.cd.devour > 0) return Snd.play('deny'); p.cd.devour = DEVOUR.cd * (1 - p.cdr); const R = 66, th = .25 + p.m.devour; let ate = 0;

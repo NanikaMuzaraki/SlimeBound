@@ -17,17 +17,19 @@ const World = {
 
   /* ---------- Ground hazards ---------- */
   update(dt) {
-    const p = G.p, m = G.map, fighting = G.room && (G.room.state === 'fight' || G.boss);
+    const m = G.map, fighting = G.room && (G.room.state === 'fight' || G.boss);
     for (const q of m.patches) {
-      if (q.t !== undefined && (q.t -= dt) <= 0) { q.gone = true; continue; } const inside = dist(q.x, q.y, p.x, p.y) < q.r + 2 && !p.air && !p.dead, on = inside && p.dashT <= 0; q.cd = Math.max(0, (q.cd || 0) - dt);
+      if (q.t !== undefined && (q.t -= dt) <= 0) { q.gone = true; continue; } q.cd = Math.max(0, (q.cd || 0) - dt); for (const p of G.players) {
+      const inside = dist(q.x, q.y, p.x, p.y) < q.r + 2 && !p.air && !p.dead, on = inside && p.dashT <= 0;
       if (q.kind === 'web' && on) p.webT = Math.max(p.webT, .15);
       if (q.kind === 'ice' && inside) p.iceT = .1;
       if (q.kind === 'pool' && on && !q.cd) { q.cd = .55; p.dot((2 + G.floor) * (1 - p.res.poison)); }
       if (q.kind === 'spore' && on && !q.cd) { q.cd = 5; Snd.play('splash'); Combat.circle(q.x, q.y, 32, .65, 6 + G.floor * 2, 'poison', () => this.scorch(q.x, q.y, 32, 'poison')); }
+      }
       if (q.kind === 'vent' && fighting && q.room === G.room.i && !q.cd) { q.cd = rand(3.2, 5); Combat.circle(q.x, q.y, q.r + 6, 1.1, 8 + G.floor * 2.5, 'fire', () => { this.scorch(q.x, q.y, q.r + 6, 'fire'); Snd.play('explode'); for (let i = 0; i < 12; i++) FX.part(q.x + rand(-8, 8), q.y, rand(-20, 20), rand(-150, -60), .6, pick(['#ff8a3c', '#ffe58a']), 3, 160); }); }
     }
     if (m.patches.some(q => q.gone)) m.patches = m.patches.filter(q => !q.gone);
-    if (p.bounty && p.bounty.floor !== G.floor) p.bounty = null;
+    for (const p of G.players) if (p.bounty && p.bounty.floor !== G.floor) p.bounty = null;
     this.qT = (this.qT || 0) - dt; if (this.qT <= 0) { this.qT = 1; Quests.check(); }
   },
   /* Hazards also hurt monsters, so they can be used. */
@@ -46,7 +48,7 @@ const World = {
 
   /* ---------- Random events ---------- */
   enter(r) {
-    r.taken0 = G.p.stats.taken; if (!r.ev) return; const E = EVENTS[r.ev], herd = n => Array.from({ length: n }, () => G.map.rollEnemy());
+    for (const q of G.players) q.clean = { room: r.i, taken: q.stats.taken }; if (!r.ev) return; const E = EVENTS[r.ev], herd = n => Array.from({ length: n }, () => G.map.rollEnemy());
     UI.banner(E.name, E.desc, 3000, 'event'); Snd.play('event');
     if (r.ev === 'migration') { const k = G.map.rollEnemy(), n = 5 + (G.floor >> 1); r.waves.push(Array(n).fill(k), Array(n).fill(k)); }
     if (r.ev === 'rare') { const s = G.map.freeSpot(r, 70, G.p); G.enemies.push(new Enemy('drake', s.x, s.y, { room: r.i, alert: true, spawn: true })); }
@@ -54,7 +56,7 @@ const World = {
     if (r.ev === 'hunt') { const l = []; l.elite = true; r.waves.push(l); }
   },
   clear(r) {
-    const p = G.p; if (p.stats.taken === r.taken0) this.count('clean'); if (!r.ev) return; Save.data.total.events = (Save.data.total.events || 0) + 1;
+    const p = G.p; G.everyone(q => { if (q.clean && q.clean.room === r.i && q.stats.taken === q.clean.taken) this.count('clean'); }); if (!r.ev) return; G.everyone(() => Save.rec('total', 'events', 1));
     const spot = (type, o) => { const s = G.map.freeSpot(r, 36, p); G.map.objects.push({ type, room: r.i, x: s.x, y: s.y, used: false, ...o }); };
     if (r.ev === 'migration') spot('chest'); if (r.ev === 'treasure') { spot('chest'); G.shake(5); Snd.play('secret'); UI.toast('The floor gives way to a hidden chest', 'coin', '#ffd35a'); }
     if (r.ev === 'corrupted') { spot('rareChest'); G.map.patches = G.map.patches.filter(q => !(q.corrupt && q.room === r.i)); UI.toast('The corruption drains away', 'star', '#b6ffa0'); }
@@ -64,9 +66,11 @@ const World = {
   /* ---------- Bodies: elites and rare creatures must be consumed by hand ---------- */
   husk(e) { G.map.objects.push({ type: 'husk', species: e.type, rare: !!e.def0.rare, img: e.sprite(), room: e.room, x: e.x, y: e.y, used: false, t: 0 }); },
   consume(o) {
-    const p = G.p, c = MUTATIONS[Object.keys(MUTATIONS).find(k => MUTATIONS[k].src === o.species)]; o.used = true; Snd.play('devour'); Snd.play('evolve'); p.happyT = 1.6; p.squashV = 10; FX.ring(o.x, o.y, 46, '#ff7a9a', .5, 3);
+    o.used = true; G.everyone(() => this.digest(o)); },
+  digest(o) {
+    const p = G.p, c = MUTATIONS[Object.keys(MUTATIONS).find(k => MUTATIONS[k].src === o.species)]; Snd.play('devour'); Snd.play('evolve'); p.happyT = 1.6; p.squashV = 10; FX.ring(o.x, o.y, 46, '#ff7a9a', .5, 3);
     for (let i = 0; i < 40; i++) { const a = rand(TAU), k = rand(4, 20); FX.part(o.x + Math.cos(a) * k, o.y - 6 + Math.sin(a) * k, (p.x - o.x) * 2 - Math.cos(a) * 20, (p.y - o.y) * 2 - Math.sin(a) * 20, .55, c ? c.color : '#ff7a9a', 3, 0, 1); }
-    const tot = Save.data.total; tot.husks = (tot.husks || 0) + 1; p.bonusHp += 4; p.recalc(); p.heal(p.maxHp * .2); FX.text(p.x, p.y - 34, 'CONSUMED', '#ff7a9a', 2); Progress.absorb(o.species, o.rare ? 1 : 5); Progress.gainXP(8 + G.floor * 5); if (o.rare) Progress.unlock('drakeeater');
+    Save.rec('total', 'husks', 1); p.bonusHp += 4; p.recalc(); p.heal(p.maxHp * .2); FX.text(p.x, p.y - 34, 'CONSUMED', '#ff7a9a', 2); Progress.absorb(o.species, o.rare ? 1 : 5); Progress.gainXP(8 + G.floor * 5); if (o.rare) Progress.unlock('drakeeater');
     UI.toast(`Consumed ${ENEMIES[o.species][o.rare ? 'name' : 'elite']}: +4 max health${c ? `, ${c.name} grows` : ''}`, 'mouth', '#ff7a9a', 3200);
   },
 
@@ -79,7 +83,7 @@ const World = {
   count(kind, key) {
     const b = G.p && G.p.bounty; if (!b || b.done || b.kind !== kind || (b.key && b.key !== key) || b.floor !== G.floor) return; if (++b.n < b.need) return; b.done = true; const p = G.p;
     if (b.reward === 'equip') Items.give(Items.roll(p.m.luck + 1, 'rare')); else if (b.reward === 'material') Items.collect({ kind: 'material' }); else { Items.gold(80); p.parts.core = (p.parts.core || 0) + 2; }
-    Save.data.total.bounties = (Save.data.total.bounties || 0) + 1; Snd.play('chest'); UI.toast(`Request complete: ${this.REWARD[b.reward]}`, 'star', '#7ef0e0', 3500);
+    Save.rec('total', 'bounties', 1); Snd.play('chest'); UI.toast(`Request complete: ${this.REWARD[b.reward]}`, 'star', '#7ef0e0', 3500);
   },
   /* The line under the minimap. */
   goal() {
@@ -92,11 +96,11 @@ const World = {
   interact(o) {
     const p = G.p, r = G.map.rooms[o.room];
     switch (o.type) {
-      case 'npc': UI.show('npc', { o }); break;
+      case 'npc': G.own(o).say = null; UI.show('npc', { o }); break;
       case 'forge': UI.show('craft'); break;
-      case 'husk': this.consume(o); this.count('husk'); break;
-      case 'memory': { o.used = true; const f = G.floor; Save.data.memories[f] = 1; Save.write(); Snd.play('secret'); FX.burst(o.x, o.y - 8, '#ffc0e8', 30, 90); UI.show('memory', { f }); break; }
-      case 'evoshrine': o.used = true; Snd.play('evolve'); FX.burst(o.x, o.y - 14, '#7ef0e0', 34, 120); Items.collect({ kind: 'crystal' }); p.essence += 15 + G.floor * 5; break;
+      case 'husk': this.consume(o); G.everyone(() => this.count('husk')); break;
+      case 'memory': { o.used = true; const f = G.floor; G.everyone(() => Save.rec('memories', f)); Snd.play('secret'); FX.burst(o.x, o.y - 8, '#ffc0e8', 30, 90); UI.show('memory', { f }); break; }
+      case 'evoshrine': o.used = true; Snd.play('evolve'); FX.burst(o.x, o.y - 14, '#7ef0e0', 34, 120); G.everyone(q => { Items.collect({ kind: 'crystal' }); q.essence += 15 + G.floor * 5; }); break;
       case 'echo': o.used = true; r.echo = true; G.spawnBoss(FLOORS[randInt(0, Math.min(G.floor - 2, 6))].boss, r, { echo: true, hp: .55 }); break;
     }
   },

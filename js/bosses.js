@@ -5,12 +5,12 @@ const Bosses = {
     b.dt = dt * (b.chillT > 0 || b.slowT > 0 ? .8 : 1); const p = G.p; if (p.dead) return;
     const S = this.sets[b.type], ph = S.phases.filter(v => b.hp / b.maxHp <= v).length;
     if (ph > (b.phase || 0)) { b.phase = ph; b.script = this.phaseShift(b, S); b.pause = 0; }
-    if (!b.touchT) b.touchT = 0; b.touchT -= dt; if (!b.z && !b.noTouch && dist(b.x, b.y, p.x, p.y) < b.r + p.r - 2 && b.touchT <= 0) { b.touchT = .8; p.hurt(b.atk * .7, b.el || 'none', b); }
+    if (!b.touchT) b.touchT = 0; b.touchT -= dt; if (!b.z && !b.noTouch && b.touchT <= 0) for (const q of G.players) if (!q.dead && dist(b.x, b.y, q.x, q.y) < b.r + q.r - 2) { b.touchT = .8; q.hurt(b.atk * .7, b.el || 'none', b); }
     b.pause = (b.pause || 0) - b.dt; if (b.pause > 0) { if (S.idle && b.drift !== false) S.idle(b, b.dt, p); return; }
     if (!b.script) { let opts = S.attacks.filter(a => (a.phase || 0) <= (b.phase || 0) && a !== b.lastA); if (!opts.length) opts = S.attacks; b.lastA = weighted(opts, a => a.w || 1); b.script = b.lastA.run(b, p); b.drift = false; }
     const r = b.script.next(); if (r.done) { b.script = null; b.drift = true; b.pause = (S.rest || 1) * (1 - .22 * (b.phase || 0)); } else b.pause = r.value || 0;
   },
-  *phaseShift(b, S) { b.immune = true; b.z = 0; b.noTouch = false; Combat.shots.items.forEach(s => { if (!s.mine) s.on = false; }); Combat.hazards = []; Snd.play('bossintro'); G.shake(8); FX.flash('#ff3a58', .3); FX.ring(b.x, b.y, 120, '#ff5a7a', .6, 4); UI.toast(S.shout[(b.phase - 1) % S.shout.length], 'skull', '#ff5a6e'); if (dist(b.x, b.y, G.p.x, G.p.y) < 70) { const a = Math.atan2(G.p.y - b.y, G.p.x - b.x); G.p.kx = Math.cos(a) * 320; G.p.ky = Math.sin(a) * 320; } yield 1.1; b.immune = false; if (S.onPhase) S.onPhase(b); },
+  *phaseShift(b, S) { b.immune = true; b.z = 0; b.noTouch = false; Combat.shots.items.forEach(s => { if (!s.mine) s.on = false; }); Combat.hazards = []; Snd.play('bossintro'); G.shake(8); FX.flash('#ff3a58', .3); FX.ring(b.x, b.y, 120, '#ff5a7a', .6, 4); UI.toast(S.shout[(b.phase - 1) % S.shout.length], 'skull', '#ff5a6e'); for (const q of G.players) if (dist(b.x, b.y, q.x, q.y) < 70) { const a = Math.atan2(q.y - b.y, q.x - b.x); q.kx = Math.cos(a) * 320; q.ky = Math.sin(a) * 320; } yield 1.1; b.immune = false; if (S.onPhase) S.onPhase(b); },
   ang: (b, p) => Math.atan2(p.y - 5 - (b.y - 10), p.x - b.x),
   ring(b, n, spd, o = {}, off = 0) { for (let i = 0; i < n; i++) Combat.shoot({ x: b.x, y: b.y - 8, a: off + i / n * TAU, spd, dmg: b.atk * .8, life: 4, ...o }); Snd.play('shoot'); },
   fan(b, a, n, spread, spd, o = {}) { for (let i = 0; i < n; i++) Combat.shoot({ x: b.x, y: b.y - 8, a: a + (n > 1 ? (i / (n - 1) - .5) * spread : 0), spd, dmg: b.atk * .8, life: 4, ...o }); Snd.play('shoot'); },
@@ -59,7 +59,7 @@ Bosses.sets = {
 };
 /* Extra drawing on top of the baked sprite. */
 Bosses.drawExtra = (g, b, x, y) => {
-  if (b.type === 'core') { const p = G.p, a = Math.atan2(p.y - b.y, p.x - b.x), ex = x + Math.cos(a) * 5, ey = y - 29 - b.z + Math.sin(a) * 4, c = b.immune ? '#8ab4ff' : ['#e04468', '#ff8a3c', '#c040ff'][b.phase || 0]; g.fillStyle = c; g.fillRect(Math.round(ex - 5), Math.round(ey - 4), 10, 9); g.fillRect(Math.round(ex - 4), Math.round(ey - 5), 8, 11); g.fillStyle = '#1a0a18'; g.fillRect(Math.round(ex - 1), Math.round(ey - 4), 3, 9); g.fillStyle = '#fff'; g.fillRect(Math.round(ex - 3), Math.round(ey - 3), 2, 2); }
+  if (b.type === 'core') { const p = b.tg || G.p, a = Math.atan2(p.y - b.y, p.x - b.x), ex = x + Math.cos(a) * 5, ey = y - 29 - b.z + Math.sin(a) * 4, c = b.immune ? '#8ab4ff' : ['#e04468', '#ff8a3c', '#c040ff'][b.phase || 0]; g.fillStyle = c; g.fillRect(Math.round(ex - 5), Math.round(ey - 4), 10, 9); g.fillRect(Math.round(ex - 4), Math.round(ey - 5), 8, 11); g.fillStyle = '#1a0a18'; g.fillRect(Math.round(ex - 1), Math.round(ey - 4), 3, 9); g.fillStyle = '#fff'; g.fillRect(Math.round(ex - 3), Math.round(ey - 3), 2, 2); }
   if (b.type === 'guardian') PATHS.forEach((el, i) => { const a = b.t * 1.6 + i * TAU / 4, big = b.aura === el ? 5 : 3, X = Math.round(x + Math.cos(a) * 36), Y = Math.round(y - 26 + Math.sin(a) * 14); g.globalAlpha = .5; g.drawImage(glow(ELEMENTS[el].color), X - big * 3, Y - big * 3, big * 6, big * 6); g.globalAlpha = 1; g.fillStyle = ELEMENTS[el].color; g.fillRect(X - big, Y - big + 1, big * 2, big * 2 - 2); g.fillRect(X - big + 1, Y - big, big * 2 - 2, big * 2); g.fillStyle = '#fff'; g.fillRect(X - 1, Y - 1, 2, 2); });
   if (b.immune) pixelRing(g, x, y - b.h * .4, b.h * .6, '#8ab4ff', 2, .9);
 };
