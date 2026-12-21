@@ -1,0 +1,36 @@
+'use strict';
+/* 5x7 pixel font (column bytes, bit 0 = top) for ASCII 32-126.
+   css/style.css embeds the same glyphs as a webfont for the DOM interface. */
+const FONT_HEX = '0000000000 00005F0000 0007000700 147F147F14 242A7F2A12 2313086462 3649562050 0000070000 001C224100 0041221C00 2A1C7F1C2A 08083E0808 0050300000 0808080808 0060600000 2010080402 3E5149453E 00427F4000 7249494946 2141494D33 1814127F10 2745454539 3C4A494931 4121110907 3649494936 464949291E 0000140000 0040340000 0008142241 1414141414 0041221408 0201590906 3E415D594E 7C1211127C 7F49494936 3E41414122 7F4141413E 7F49494941 7F09090901 3E41415173 7F0808087F 00417F4100 2040413F01 7F08142241 7F40404040 7F021C027F 7F0408107F 3E4141413E 7F09090906 3E4151215E 7F09192946 2649494932 03017F0103 3F4040403F 1F2040201F 3F4038403F 6314081463 0304780403 6159494D43 007F414141 0204081020 004141417F 0402010204 4040404040 0003070800 2054547840 7F28444438 3844444428 384444287F 3854545418 00087E0902 18A4A49C78 7F08040478 00447D4000 2040403D00 7F10284400 00417F4000 7C04780478 7C08040478 3844444438 FC18242418 18242418FC 7C08040408 4854545424 04043F4424 3C4040207C 1C2040201C 3C4030403C 4428102844 4C9090907C 4464544C44 0008364100 0000770000 0041360800 0201020402';
+const FONT = FONT_HEX.split(' ').map(h => {
+  let cols = h.match(/../g).map(b => parseInt(b, 16));
+  while (cols.length > 1 && !cols[0]) cols.shift();
+  while (cols.length > 1 && !cols[cols.length - 1]) cols.pop();
+  return cols;
+});
+FONT[0] = [0, 0, 0];
+const glyphOf = ch => FONT[ch.charCodeAt(0) - 32] || FONT[31];
+function textWidth(s) { let w = 0; for (const ch of s) w += glyphOf(ch).length + 1; return w - 1; }
+
+const textCache = new Map();
+function textCanvas(s, color, outline = '#120d1c') {
+  const key = s + '|' + color + '|' + outline;
+  let c = textCache.get(key);
+  if (c) return c;
+  if (textCache.size > 500) textCache.clear();
+  c = makeCanvas(textWidth(s) + 2, 10);
+  const g = c.getContext('2d');
+  const paint = (ox, oy, col) => {
+    g.fillStyle = col; let x = ox;
+    for (const ch of s) { const cols = glyphOf(ch); cols.forEach((b, i) => { for (let y = 0; y < 8; y++) if (b >> y & 1) g.fillRect(x + i, oy + y, 1, 1); }); x += cols.length + 1; }
+  };
+  if (outline) for (const [dx, dy] of [[0, 1], [2, 1], [1, 0], [1, 2]]) paint(dx, dy, outline);
+  paint(1, 1, color);
+  textCache.set(key, c);
+  return c;
+}
+/* align: 0 = left, .5 = centre, 1 = right */
+function drawText(g, s, x, y, color = '#fff', align = .5, scale = 1) {
+  const c = textCanvas(String(s), color);
+  g.drawImage(c, Math.round(x - c.width * scale * align), Math.round(y), c.width * scale, c.height * scale);
+}
