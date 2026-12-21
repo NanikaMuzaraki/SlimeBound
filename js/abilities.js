@@ -4,22 +4,40 @@ const Abilities = {
   dmg(id) { return ABILITIES[id].dmg * (1 + .25 * (G.p.skills[id] - 1)); },
   cooldown(id, p = G.p) { return ABILITIES[id].cd * (1 - p.cdr) * (1 - .06 * ((p.skills[id] || 1) - 1)); },
   attack(p) {
-    p.cd.attack = .5 / p.atkSpd; let a = p.aim;
+    p.step = p.comboT ? (p.step + 1) % 3 : 0; const S = COMBO[p.step]; p.cd.attack = .5 / p.atkSpd * S.delay; p.comboT = p.cd.attack + .7; let a = p.aim;
     if (!/^Mouse/.test(Save.data.binds.attack)) { const n = G.nearest(p.x, p.y, 110); a = n ? Math.atan2(n.y - p.y, n.x - p.x) : Math.hypot(p.vx, p.vy) > 10 ? Math.atan2(p.vy, p.vx) : a; }
-    p.combo++; p.swing = { t: 0, a, dir: p.combo % 2 ? 1 : -1 }; p.angryT = .3; p.squashV = -3; Snd.play('attack' + (p.el === 'none' ? '' : p.el));
-    this.strike(p, a, 1); if (p.m.twin) G.after(.1, () => { if (!p.dead) { p.swing = { t: 0, a, dir: p.combo % 2 ? -1 : 1 }; this.strike(p, a, .5); } });
+    p.combo++; p.swing = { t: 0, a, dir: p.combo % 2 ? 1 : -1, heavy: S.heavy }; if (S.hop && Math.cos(a) * p.vx + Math.sin(a) * p.vy >= 0) { p.kx += Math.cos(a) * S.hop; p.ky += Math.sin(a) * S.hop; } p.angryT = .3; p.squashV = -3; Snd.play('attack' + (p.el === 'none' ? '' : p.el));
+    this.strike(p, a, S.mul, S.heavy); if (p.m.twin) G.after(.1, () => { if (!p.dead) { p.swing = { t: 0, a, dir: p.combo % 2 ? -1 : 1 }; this.strike(p, a, .5); } });
     const n = p.m.shards; for (let i = 0; i < n; i++) Combat.shoot({ x: p.x, y: p.y - 6, a: a + (i - (n - 1) / 2) * .22, spd: 210, life: .8, mul: .4, mine: true, el: p.el, color: SLIME_PAL[p.pal][3] });
     if (p.path('fire') >= 4) Combat.shoot({ x: p.x, y: p.y - 6, a, spd: 200, life: .7, mul: .45, mine: true, el: 'fire', pierce: 1 });
     if (p.path('ice') >= 4) Combat.shoot({ x: p.x, y: p.y - 6, a, spd: 250, life: .7, mul: .4, mine: true, el: 'ice', kind: 'shard', pierce: 1 });
     if (p.path('thunder') === 5 && p.combo % 4 === 0) { const e = G.nearest(p.x, p.y, 170); if (e) this.lightning(e, 1.5); }
   },
-  strike(p, a, mul) {
+  /* Ranged secondary attack, one version per element. */
+  spit(p) {
+    p.cd.spit = SPIT.cd * (1 - p.cdr) / Math.sqrt(p.atkSpd); p.squashV = 4; p.angryT = .25; const a = p.aim, m = G.mouseWorld(), o = { x: p.x, y: p.y - 6, mine: true, skill: true, color: SLIME_PAL[p.pal][3] }; Snd.play(p.el === 'none' || p.el === 'poison' ? 'shoot' : 'attack' + p.el);
+    if (p.el === 'fire') Combat.shoot({ ...o, a, spd: 220, life: .9, r: 7, mul: 1.35, el: 'fire', pierce: 2 });
+    else if (p.el === 'ice') for (const k of [-.14, 0, .14]) Combat.shoot({ ...o, a: a + k, spd: 270, life: .8, r: 4, mul: .55, el: 'ice', kind: 'shard', pierce: 1 });
+    else if (p.el === 'thunder') for (const k of [0, .1]) G.after(k, () => Combat.shoot({ ...o, x: p.x, y: p.y - 6, a, spd: 380, life: .6, r: 4, mul: .7, el: 'thunder', pierce: 3 }));
+    else if (p.el === 'poison') { const r = Math.min(125, dist(p.x, p.y, m.x, m.y)); Combat.lob(p.x, p.y, p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, .32, '#c4f04a', (x, y) => { FX.burst(x, y, '#c4f04a', 12, 90); Combat.area(x, y, 22, { mul: .8, el: 'poison', skill: true, kb: 40 }); Combat.zone({ x, y, r: 20, t: 2.5, kind: 'poison', el: 'poison', mul: .15, skill: true }); }); }
+    else Combat.shoot({ ...o, a, spd: 230, life: .8, r: 6, mul: 1.2 });
+  },
+  /* Third strike of the combo, once the slime has an element. */
+  finisher(p, e) {
+    const s = p.stage - 2, x = e.x, y = e.y;
+    if (p.el === 'fire') { Snd.play('explode'); FX.ring(x, y, 30, '#ffb03c', .25, 3); FX.burst(x, y - 4, '#ff8a3c', 14, 130); Combat.area(x, y, 28, { mul: .3 + .1 * s, el: 'fire', noProc: true, apply: 'fire', skill: true }); }
+    if (p.el === 'ice') { FX.ring(x, y, 30, '#dffaff', .25, 2); for (const o of G.enemies) if (!o.dead && dist(o.x, o.y, x, y) < 32) Combat.apply(o, 'ice'); }
+    if (p.el === 'poison') { FX.burst(x, y - 4, '#c4f04a', 14, 90); for (const o of G.enemies) if (!o.dead && dist(o.x, o.y, x, y) < 32) Combat.apply(o, 'poison', 2); }
+    if (p.el === 'thunder') Combat.chain(e, 1 + s, .35);
+  },
+  strike(p, a, mul, heavy) {
     let hits = 0, first = null;
-    for (const e of [...G.enemies]) { if (e.dead) continue; const d = dist(p.x, p.y, e.x, e.y); if (d > p.reach + e.r) continue; if (d > e.r + 8 && Math.abs(angDiff(a, Math.atan2(e.y - p.y, e.x - p.x))) > 1.1) continue; Combat.hit(e, { mul, el: p.el, kb: 150 }); hits++; first = first || e; }
+    for (const e of [...G.enemies]) { if (e.dead) continue; const d = dist(p.x, p.y, e.x, e.y); if (d > p.reach * (heavy ? 1.2 : 1) + e.r) continue; if (d > e.r + 8 && Math.abs(angDiff(a, Math.atan2(e.y - p.y, e.x - p.x))) > (heavy ? 1.45 : 1.1)) continue; Combat.hit(e, { mul, el: p.el, kb: heavy ? 260 : 130 }); hits++; first = first || e; }
     const rx = p.x + Math.cos(a) * p.reach * .7, ry = p.y - 3 + Math.sin(a) * p.reach * .7; G.hitProps(rx, ry, 13); G.map.breakCrack(rx, ry, 10);
     if (first && p.path('thunder') >= 3) Combat.chain(first, p.stage - 2, .45);
     if (first && p.path('poison') >= 4 && chance(.4)) Combat.zone({ x: first.x, y: first.y, r: 18, t: 3, kind: 'poison', el: 'poison', mul: .15 });
-    if (hits) G.shake(1);
+    if (heavy) { FX.burst(rx, ry, SLIME_PAL[p.pal][3], 8, 110); if (first) { this.finisher(p, first); G.hitstop(.03); Snd.play('slam'); } }
+    if (hits) G.shake(heavy ? 3 : 1);
   },
   lightning(e, mul, skill) { FX.bolt(e.x + rand(-14, 14), e.y - 150, e.x, e.y); FX.ring(e.x, e.y, 20, '#ffe96a', .2); Snd.play('zap'); Combat.area(e.x, e.y, 18, { mul, el: 'thunder', skill, stun: .3 }); },
   dash(p, ix, iy) {

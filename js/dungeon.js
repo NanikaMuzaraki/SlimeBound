@@ -8,21 +8,22 @@ const ROOM_INFO = {
   shop: ['Shop', '#7ef0e0'], challenge: ['Challenge', '#ff5a4a'], boss: ['Boss', '#ff3a58'], secret: ['Secret', '#c98af0'], raid: ['Raid gate', '#ffb03c'],
 };
 class Dungeon {
-  constructor(floor) {
-    this.floor = floor; this.def = FLOORS[floor - 1];
+  constructor(floor, arena) {
+    this.arena = arena; this.patches = []; this.floor = floor; this.def = FLOORS[floor - 1];
     this.w = CELL_W * GRID + 4; this.h = CELL_H * GRID + 4;
     const n = this.w * this.h;
     this.t = new Uint8Array(n); this.lock = new Uint8Array(n); this.seen = new Uint8Array(n); this.fade = new Float32Array(n);
     this.flow = new Int16Array(n).fill(-1); this.flowQ = new Int32Array(n);
     this.rooms = []; this.objects = []; this.decals = []; this.torches = [];
-    let tries = 0; while (!this.layout() && ++tries < 200);
+    if (arena) this.rooms = [{ i: 0, gx: 2, gy: 2, links: [], type: 'arena', state: 'clear', waves: [] }];
+    let tries = 0; while (!arena && !this.layout() && ++tries < 200);
     this.carve();
     this.tiles = buildTileset(this.def.tiles);
   }
   idx(x, y) { return y * this.w + x; }
   tile(x, y) { return x < 0 || y < 0 || x >= this.w || y >= this.h ? T_WALL : this.t[y * this.w + x]; }
   layout() {
-    const N = this.floor === 6 ? 9 : 9 + Math.min(this.floor, 3), cells = {}, key = (x, y) => x + ',' + y, rooms = [];
+    const N = this.def.boss === 'hive' ? 9 : 9 + Math.min(this.floor, 3), cells = {}, key = (x, y) => x + ',' + y, rooms = [];
     const add = (gx, gy, from) => { const r = { i: rooms.length, gx, gy, links: [], type: 'normal', state: 'new', waves: [] }; rooms.push(r); cells[key(gx, gy)] = r; if (from) { r.links.push(from.i); from.links.push(r.i); } return r; };
     add(2, 2);
     let guard = 0;
@@ -37,7 +38,7 @@ class Dungeon {
     if (ends.length < 3 || d[ends[0].i] < 3) return false;
     rooms[0].type = 'start'; const boss = ends.shift(); boss.type = 'boss';
     for (const r of rooms) for (const dd of [[1, 0], [0, 1]]) { const o = cells[key(r.gx + dd[0], r.gy + dd[1])]; if (o && r !== boss && o !== boss && !r.links.includes(o.i) && chance(.25)) { r.links.push(o.i); o.links.push(r.i); } }
-    const special = ['shop', 'treasure', 'healing', 'elite']; if (this.floor > 1) special.unshift('raid', 'challenge');
+    const special = ['shop', 'treasure', 'healing', 'elite']; if (this.floor > 1) special.unshift('challenge'); if (RAID_ORDER.some(k => BOSSES[k].raid === this.floor)) special.unshift('raid');
     const pool = [...ends, ...shuffle(rooms.filter(r => r.type === 'normal' && !ends.includes(r) && !r.links.includes(0)))];
     for (const s of special) { const r = pool.shift(); if (r) r.type = s; }
     // the secret room hides behind a cracked wall
@@ -47,7 +48,7 @@ class Dungeon {
   }
   bfsRooms(rooms, s) { const d = { [s]: 0 }, q = [s]; while (q.length) { const c = q.shift(); for (const n of rooms[c].links) if (d[n] === undefined) { d[n] = d[c] + 1; q.push(n); } } return d; }
   carve() {
-    const big = { boss: [21, 15], raid: [21, 15], secret: [9, 7], shop: [13, 9], healing: [11, 9], treasure: [11, 9], start: [13, 9] };
+    const big = { arena: [25, 17], boss: [21, 15], raid: [21, 15], secret: [9, 7], shop: [13, 9], healing: [11, 9], treasure: [11, 9], start: [13, 9] };
     for (const r of this.rooms) {
       r.cx = 2 + r.gx * CELL_W + (CELL_W >> 1); r.cy = 2 + r.gy * CELL_H + (CELL_H >> 1);
       [r.w, r.h] = big[r.type] || [randInt(8, 10) * 2 + 1, randInt(5, 7) * 2 + 1];
@@ -55,7 +56,7 @@ class Dungeon {
       for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) this.t[this.idx(r.x + x, r.y + y)] = T_FLOOR;
       r.gates = [];
       if (['normal', 'elite', 'challenge'].includes(r.type)) this.furnish(r);
-      if (r.type === 'boss' && this.floor !== 6) for (const [x, y] of [[4, 3], [16, 3], [4, 11], [16, 11]]) this.t[this.idx(r.x + x, r.y + y)] = T_ROCK;
+      if ((r.type === 'boss' && this.def.boss !== 'hive') || r.type === 'arena') for (const [x, y] of [[4, 3], [16, 3], [4, 11], [16, 11]]) this.t[this.idx(r.x + x, r.y + y)] = T_ROCK;
     }
     for (const r of this.rooms) { for (const o of r.links) if (o > r.i) this.corridor(r, this.rooms[o]); if (r.host !== undefined) this.corridor(this.rooms[r.host], r, true); }
     for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) if (!this.t[this.idx(x, y)]) { let near = false; for (let j = -1; j <= 1 && !near; j++) for (let i = -1; i <= 1; i++) { const t = this.tile(x + i, y + j); if (x + i >= 0 && y + j >= 0 && x + i < this.w && y + j < this.h && t && t !== T_WALL) { near = true; break; } } if (near) this.t[this.idx(x, y)] = T_WALL; }
@@ -112,6 +113,7 @@ class Dungeon {
       if (['normal', 'elite', 'boss'].includes(r.type)) continue;
       r.state = 'clear';
     }
+    if (!this.arena) World.furnish(this);
   }
   rollEnemy() { const e = Object.entries(this.def.enemies); return weighted(e, v => v[1])[0]; }
   freeSpot(r, minFrom, ref) {

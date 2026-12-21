@@ -1,12 +1,12 @@
 'use strict';
-/* Five optional raid bosses, one behind the raid gate on each of floors 2 to 6.
+/* Five optional raid bosses, one behind the raid gate on each of floors 2, 3, 4, 6 and 7.
    Raid bosses have several stacked health bars and change their pattern on the last one. */
 Object.assign(BOSSES, {
   cinderhog: { name: 'Grumbal the Cinderhog', raid: 2, bars: 3, hp: 3000, atk: 17, def: 3, r: 17, xp: 130, art: 'cinderhog', el: 'fire', title: 'Raid boss: the furnace that charges', desc: 'A boar with a furnace for a belly. Bait it into walls to stun it.' },
   tidecrab: { name: 'Tick-Tock Tidecrab', raid: 3, bars: 3, hp: 6000, atk: 20, def: 8, r: 18, xp: 180, art: 'tidecrab', title: 'Raid boss: always on time', desc: 'A clock grows from its shell. The hands are lasers. Keep moving with them.' },
   duelist: { name: 'Sir Hollow, the Moonlit Coat', raid: 4, bars: 4, hp: 11000, atk: 25, def: 5, r: 11, xp: 240, art: 'duelist', title: 'Raid boss: a duel, if you please', desc: 'An empty coat with perfect manners. Do not hit it while its guard is up.' },
-  moth: { name: 'Vesperine, Moth of Winter', raid: 5, bars: 4, hp: 19000, atk: 26, def: 5, r: 15, xp: 310, art: 'moth', el: 'ice', title: 'Raid boss: snow falls from her wings', desc: 'Her wing dust freezes the floor and her spirals close in from outside.' },
-  bell: { name: 'Dolorous, the Last Bell', raid: 6, bars: 5, hp: 28000, atk: 29, def: 9, r: 18, xp: 400, art: 'bell', title: 'Raid boss: it tolls for slimes', desc: 'Every toll sends a ring. Count the beats, then bounce through.' },
+  moth: { name: 'Vesperine, Moth of Winter', raid: 6, bars: 4, hp: 28000, atk: 28, def: 5, r: 15, xp: 310, art: 'moth', el: 'ice', title: 'Raid boss: snow falls from her wings', desc: 'Her wing dust freezes the floor and her spirals close in from outside.' },
+  bell: { name: 'Dolorous, the Last Bell', raid: 7, bars: 5, hp: 44000, atk: 30, def: 9, r: 18, xp: 400, art: 'bell', title: 'Raid boss: it tolls for slimes', desc: 'Every toll sends a ring. Count the beats, then bounce through.' },
 });
 const RAID_ORDER = Object.keys(BOSSES).filter(k => BOSSES[k].raid);
 function bakeRaids() {

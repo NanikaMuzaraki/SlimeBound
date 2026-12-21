@@ -17,5 +17,8 @@ const ABILITIES = {
   electroburst: { name: 'Electric Burst', icon: 'bolt', color: '#fff7a0', el: 'thunder', cd: 8, dmg: 2, desc: 'Discharge around you and stun what you hit.' },
   tempest: { name: 'Tempest', icon: 'star', color: '#ffe96a', el: 'thunder', cd: 16, dmg: 1.4, desc: 'Lightning strikes your enemies for five seconds.' },
 };
+const SPIT = { name: 'Spit', icon: 'splash', color: '#b6ffa0', cd: 2.4, desc: 'Ranged attack. It changes with your element.' };
+/* The three basic attacks in a row. The third is slower, wider and triggers your element's finisher. */
+const COMBO = [{ mul: .9, delay: 1 }, { mul: .95, delay: 1, hop: 75 }, { mul: 1.55, delay: 1.25, heavy: 1 }];
 const DASH = { name: 'Bounce', icon: 'bounce', color: '#7ef0e0', cd: 1.5 };
 const DEVOUR = { name: 'Absorption', icon: 'mouth', color: '#ff7a9a', cd: 7, dmg: .8, desc: 'Pull in essence and swallow weakened enemies whole to heal.' };

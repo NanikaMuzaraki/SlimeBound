@@ -45,6 +45,8 @@ const Combat = {
     if (p.path('fire') >= 4 && e.burnT > 0) { FX.ring(e.x, e.y, 42, '#ff5a3c', .3, 3); FX.burst(e.x, e.y, '#ffb03c', 14, 120); for (const o of [...G.enemies]) if (!o.dead && dist(o.x, o.y, e.x, e.y) < 42 + o.r) { this.raw(o, p.atk * .8 * p.elemMult('fire'), '#ffb03c'); this.apply(o, 'fire'); } }
     if (p.path('poison') === 5 && e.poiT > 0) for (const o of G.enemies) if (!o.dead && dist(o.x, o.y, e.x, e.y) < 70) { this.apply(o, 'poison', Math.ceil(e.poiN / 2)); FX.bolt(e.x, e.y - 6, o.x, o.y - 6, '#c98af0'); }
     if (e.affix === 'volcanic') for (let i = 0; i < 8; i++) this.shoot({ x: e.x, y: e.y, a: i / 8 * TAU, spd: 75, dmg: e.atk * .7, el: 'fire', kind: 'orb' });
+    if (e.def0.puddle) this.zone({ x: e.x, y: e.y, r: 20, t: 3.5, kind: 'poison', el: 'poison', dmg: e.atk * .25, mine: false });
+    if (ENEMIES[e.type]) { World.count('kill', e.type); if ((e.elite || e.def0.rare) && !e.eaten) World.husk(e); else if (e.elite) World.count('husk'); }
     Items.dropFor(e); if (e.boss) G.bossDied(e);
   },
   shoot(o) { const s = this.shots.get(); s.hit.clear(); Object.assign(s, { vx: Math.cos(o.a) * o.spd, vy: Math.sin(o.a) * o.spd, r: 4, life: 3, pierce: 0, mine: false, el: 'none', kind: 'orb', home: 0, mul: 1, skill: false, dmg: 0, t: 0, zone: null, web: 0 }, o); s.color = o.color || ELEMENTS[s.el].color; return s; },

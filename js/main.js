@@ -1,7 +1,7 @@
 'use strict';
 /* Boot and frame loop. */
 (function () {
-  Save.load(); bakeEnemies(); bakeBosses(); bakeRaids(); bakeObjects(); G.init($('#game')); UI.init(); Input.init($('#game')); UI.show('menu'); Snd.music('menu');
+  Save.load(); bakeEnemies(); bakeBosses(); bakeRaids(); bakeObjects(); bakeBeasts(); bakeApex(); G.init($('#game')); UI.init(); Input.init($('#game')); UI.show('menu'); Snd.music('menu');
   for (const [k, i, c] of [['gold', 'coin', '#ffd35a'], ['ess', 'drop', '#b6ffa0'], ['cry', 'crystal', '#7ef0e0']]) $('#i-' + k).src = iconCanvas(i, c).toDataURL();
   addEventListener('keydown', () => Snd.unlock());
   document.addEventListener('visibilitychange', () => { if (document.hidden) { if (G.state === 'play' && !UI.open && !G.over && !G.evo) UI.show('pause'); if (Snd.ctx) Snd.ctx.suspend(); } else if (Snd.ctx) Snd.ctx.resume(); });

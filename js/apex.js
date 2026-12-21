@@ -1,0 +1,54 @@
+'use strict';
+/* Region bosses added with the Volcanic Lands, Frozen Caverns and the Heart of the Hive. */
+function bakeApex() {
+  const two = f => [0, 1].map(f);
+  SPR.behemoth = two(f => {
+    const p = new Px(78, 64), R = ['#1c1014', '#33201f', '#523230', '#7a4a3c', '#a06a4c'], lava = '#ff8a2c', hot = '#ffe58a';
+    p.box(20, 48 - f, 14, 15 + f, R); p.box(44, 48 - (1 - f), 14, 15 + (1 - f), R);
+    for (const s of [-1, 1]) { p.ell(39 + s * 25, 27, 11, 11, R); p.box(39 + s * 29 - 7, 33 + (s > 0 ? f : 1 - f), 14, 14, R); p.ell(39 + s * 29, 50 + (s > 0 ? f : 1 - f), 9, 7, R); for (let i = -1; i < 2; i++) p.rect(39 + s * 29 + i * 5 - 1, 55 + (s > 0 ? f : 1 - f), 3, 4, '#ffd8a0'); }
+    p.ell(39, 34, 24, 20, R); p.ell(39, 38, 11, 11, ['#8a2410', '#d8501c', lava, hot]); for (let i = 0; i < 4; i++) p.line(31 + i * 5, 30, 30 + i * 5, 47, R[1], 2);
+    p.ell(39, 16, 13, 11, R); for (const s of [-1, 1]) { p.line(39 + s * 10, 10, 39 + s * 19, 6, '#e8c8a0', 4); p.line(39 + s * 19, 6, 39 + s * 21, 0, '#fff0d0', 3); p.line(39 + s * 9, 13, 39 + s * 3, 16, hot, 2); p.rect(39 + s * 6 - 1, 15, 3, 2, '#fff'); }
+    p.rect(32, 21, 15, 4, '#8a2410'); for (let i = 0; i < 4; i++) p.rect(33 + i * 4, 21, 2, 2, hot); for (const [a, b, c, d] of [[20, 24, 13, 30], [58, 24, 65, 30], [24, 42, 18, 36], [54, 42, 60, 36], [34, 8, 37, 4]]) p.line(a, b, c, d, lava, 1);
+    for (let i = 0; i < 7; i++) p.line(24 + i * 5, 14 - Math.sin(i / 6 * Math.PI) * 7, 24 + i * 5, 9 - Math.sin(i / 6 * Math.PI) * 9 - ((i + f) % 2) * 2, i % 2 ? '#ff7a2c' : hot, 2);
+    return p.outline().canvas();
+  });
+  SPR.tyrant = two(f => {
+    const p = new Px(66, 66), I = ['#1c3a68', '#3a70a8', '#6cb0dc', '#b0e4fa', '#ffffff'], C = ['#141c38', '#22305c', '#344884'];
+    for (let y = 26; y < 64; y++) { const w = 12 + (y - 26) * .42 + Math.sin(y * .6 + f * 2.5) * 1.4; for (let x = -w; x <= w; x++) p.set(33 + x, y, C[Math.abs(x) < w * .35 ? 0 : x < 0 ? 2 : 1]); }
+    for (let i = 0; i < 9; i++) p.line(16 + i * 4, 62, 16 + i * 4, 58 - (i * 3 + f) % 4, I[3], 2);
+    p.ell(33, 35, 12, 14, I); for (const s of [-1, 1]) { p.ell(33 + s * 17, 28, 9, 8, I); for (let i = 0; i < 3; i++) p.line(33 + s * (13 + i * 4), 23, 33 + s * (15 + i * 5), 14 + i * 3, i % 2 ? I[4] : I[3], 2); p.box(33 + s * 21 - 4, 34 + (s > 0 ? f : 1 - f), 8, 11, I); }
+    p.ell(33, 17, 9, 10, ['#5a7ca8', '#88aed0', '#c0dcf0', '#f0faff']); p.rect(26, 15, 15, 4, '#0c1428'); p.rect(28, 16, 3, 2, '#7ef0ff'); p.rect(36, 16, 3, 2, '#7ef0ff'); p.ell(33, 26, 6, 6, ['#c0dcf0', '#ffffff']);
+    p.rect(23, 9, 21, 3, I[2]); for (const [x, h] of [[23, 6], [28, 8], [33, 10], [38, 8], [42, 6]]) p.line(x, 9, x, 10 - h, x === 33 ? '#ffffff' : I[3], 2); p.rect(32, 9, 3, 3, '#ff5a7a');
+    return p.outline().canvas();
+  });
+  const hive = big => two(f => {
+    const p = new Px(90, 76), R = ['#2a0a24', '#551238', '#8c2050', '#c84070', '#ff8a9a'], c = 45;
+    for (let i = 0; i < 9; i++) { const a = Math.PI * (.05 + i / 8 * .9), L = big ? 42 : 34, w = Math.sin(i * 2 + f * 2) * 4; p.line(c + Math.cos(a) * 18, 48 + Math.sin(a) * 12, c + Math.cos(a) * L + w, 52 + Math.sin(a) * 20, R[2], big ? 4 : 3); p.line(c + Math.cos(a) * L + w, 52 + Math.sin(a) * 20, c + Math.cos(a) * (L + 4) + w * 1.6, 48 + Math.sin(a) * 20, R[3], 2); }
+    p.ell(c, 40, 30, 27 + f, R); p.ell(c - 14, 22, 13, 12, R); p.ell(c + 15, 24, 12, 11, R); p.ell(c, 16, 14, 13 + f, R);
+    for (const [x, y, r] of [[c - 18, 22, 4], [c + 18, 24, 4], [c - 4, 11, 4], [c + 9, 17, 3], [c - 22, 40, 5], [c + 23, 42, 5], [c - 9, 27, 3], [c + 10, 33, 3], [c - 14, 54, 4], [c + 15, 56, 4]]) { p.ell(x, y, r + 1, r + 1, ['#ffb0a0']); p.ell(x, y, r, r, ['#1a0616']); p.rect(x - 1, y - 1 + f, 2, 2, big ? '#ffe14a' : '#c4f04a'); }
+    if (big) { p.ell(c, 44, 15, 11, ['#1a0616']); for (let i = 0; i < 7; i++) { p.line(c - 12 + i * 4, 35 + Math.abs(i - 3), c - 11 + i * 4, 40, '#fff0d0', 2); p.line(c - 11 + i * 4, 53 - Math.abs(i - 3), c - 11 + i * 4, 49, '#fff0d0', 2); } p.ell(c, 45, 5, 4, ['#ff5a7a', '#ffb07a', '#ffffff']); }
+    else { p.ell(c, 44, 9, 10, ['#6b1645', '#e04468', '#ffb07a']); p.line(c, 35, c, 53, '#2a0a24', 2); }
+    return p.outline().canvas();
+  });
+  SPR.hive = hive(false); SPR.hive2 = hive(true);
+}
+const alongLine = (x, y, a, n, step, r, dmg, el, d0, dd, cb) => { for (let i = 1; i <= n; i++) { const X = x + Math.cos(a) * step * i, Y = y + Math.sin(a) * step * i; if (G.map.solid(X >> 4, Y >> 4, 1)) break; Combat.circle(X, Y, r, d0 + i * dd, dmg, el, cb); } };
+Object.assign(Bosses.sets, {
+  behemoth: { phases: [.66, .33], rest: 1, shout: ['Lava spills across the arena', 'The mountain stops holding back'], idle: (b, dt, p) => B.walk(b, dt, p, 30 + (b.phase || 0) * 6), attacks: [
+    { w: 2.4, *run(b) { for (let t = 0; t < .9; t += b.dt) { if (t === 0) Combat.circle(b.x, b.y, 64, .9, b.atk * 1.2, 'fire'); FX.part(b.x + rand(-50, 50), b.y + rand(-40, 40), 0, -40, .4, '#ffb03c', 3); yield 0; } Snd.play('explode'); G.shake(8); B.ring(b, 14 + (b.phase || 0) * 4, 100, { el: 'fire', r: 5 }); yield .6; } },
+    { w: 2.6, *run(b, p) { for (let k = 0; k < 1 + (b.phase || 0); k++) { const a = Math.atan2(p.y - b.y, p.x - b.x); b.flash = .3; Snd.play('slam'); G.shake(4); for (const o of [-.5, 0, .5]) alongLine(b.x, b.y, a + o, 8, 25, 15, b.atk, 'fire', .45, .09); yield .85; } yield .6; } },
+    { w: 2.4, *run(b, p) { const a = Math.atan2(p.y - b.y, p.x - b.x); FX.text(b.x, b.y - b.h, '!', '#ff5a6e', 2); b.flash = .5; yield .65; const it = B.charge(b, a, 235, .95, 1.2); let r = it.next(); while (!r.done) { if (chance(b.dt * 9)) Combat.zone({ x: b.x, y: b.y, r: 15, t: 3.5, kind: 'fire', el: 'fire', dmg: b.atk * .22, mine: false }); yield 0; r = it.next(); } if (r.value) { G.shake(10); Snd.play('slam'); for (let i = 0; i < 7; i++) { const x = p.x + rand(-80, 80), y = p.y + rand(-55, 55); Combat.circle(x, y, 20, .9, b.atk, 'fire'); Combat.lob(x, y - 160, x, y, .9, '#7a4a3c', () => {}, 7); } yield 1.3; } } },
+    { phase: 1, w: 2, *run(b) { const rm = G.map.rooms[b.room], off = rand(TAU), safe = randInt(0, 6); UI.toast('The arena burns', 'flame', '#ff8a3c', 1500); for (let i = 0; i < 7; i++) { if (i === safe) continue; const a = off + i / 7 * TAU; for (const q of [.4, .8]) Combat.circle(rm.cx * 16 + Math.cos(a) * rm.w * 8 * q, rm.cy * 16 + Math.sin(a) * rm.h * 8 * q, 26, 1.1, b.atk, 'fire', h => Combat.zone({ x: h.x, y: h.y, r: 25, t: 4.5, kind: 'fire', el: 'fire', dmg: b.atk * .22, mine: false })); } yield 1.8; } } ] },
+  tyrant: { phases: [.66, .33], rest: .95, shout: ['The cold sharpens', '"Kneel, or shatter."'], idle(b, dt, p) { const a = Math.atan2(p.y - b.y, p.x - b.x), k = clamp((dist(b.x, b.y, p.x, p.y) - 80) / 40, -1, 1); G.map.move(b, (Math.cos(a) * k + Math.sin(a) * .5) * 44 * dt, (Math.sin(a) * k - Math.cos(a) * .5) * 44 * dt, 1); }, attacks: [
+    { w: 2.4, *run(b, p) { const a = B.ang(b, p), s = pick([-1, 1]); FX.text(b.x, b.y - b.h, '!', '#8fdcff', 2); yield .4; for (let i = 0; i < 20; i++) { for (let k = 0; k < 2 + (b.phase || 0); k++) Combat.shoot({ x: b.x, y: b.y - 14, a: a + s * (-1 + i / 10) + rand(-.06, .06) + k * .11, spd: 125 + k * 22, dmg: b.atk * .7, el: 'ice', life: 2.2, r: 4 }); if (i % 2) Snd.play('attackice'); yield .07; } } },
+    { w: 2.2, *run(b, p) { for (let k = 0; k < 1 + (b.phase > 1 ? 1 : 0); k++) { const x = p.x, y = p.y, gap = randInt(0, 9); for (let i = 0; i < 10; i++) { if ((i - gap + 10) % 10 < 2) continue; const a = i / 10 * TAU; Combat.circle(x + Math.cos(a) * 46, y + Math.sin(a) * 40, 15, .7, b.atk, 'ice', h => Combat.zone({ x: h.x, y: h.y, r: 14, t: 1.6, kind: 'ice', el: 'ice', dmg: b.atk * .2, mine: false })); } Combat.circle(x, y, 30, 1.5, b.atk * 1.3, 'ice', h => { Snd.play('freeze'); for (let i = 0; i < 8; i++) Combat.shoot({ x: h.x, y: h.y, a: i / 8 * TAU, spd: 110, dmg: b.atk * .6, el: 'ice', kind: 'shard', life: 1.4, r: 3 }); }); yield 1.7; } } },
+    { w: 2, *run(b) { const rm = G.map.rooms[b.room], s = pick([-1, 1]); UI.toast('A blizzard rolls in', 'snow', '#8fdcff', 1500); yield .4; for (let i = 0; i < 26 + (b.phase || 0) * 8; i++) { Combat.shoot({ x: (rm.x + rand(1, rm.w - 1)) * 16 - s * 30, y: rm.y * 16 + 14, a: Math.PI / 2 - s * .3, spd: rand(105, 150), dmg: b.atk * .7, el: 'ice', kind: 'shard', life: 3, r: 3 }); if (i % 4 === 0) Snd.play('shoot'); yield .1; } } },
+    { phase: 1, w: 1.8, *run(b, p) { yield* B.leap(b, p.x, p.y, 48, 1.2, .7); Combat.shockwave(b.x, b.y, 200, 125, b.atk, 'ice'); for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + .7; G.map.patches.push({ kind: 'ice', x: b.x + Math.cos(a) * 46, y: b.y + Math.sin(a) * 38, r: 26, room: b.room, t: 12 }); } if (b.phase > 1) { yield .5; yield* B.leap(b, p.x, p.y, 48, 1.2, .6); Combat.shockwave(b.x, b.y, 200, 125, b.atk, 'ice'); } yield .7; } } ] },
+  hive: { phases: [.72, .4], rest: .9, shout: ['The Hive exhales. The air turns green', 'The Hive tears free of the floor'], onPhase(b) { if (b.phase >= 2) { b.art = 'hive2'; b.def += 2; FX.burst(b.x, b.y - 20, '#c84070', 60, 200); G.shake(12); } }, idle(b, dt, p) { if (b.phase > 1) B.walk(b, dt, p, 34); }, attacks: [
+    { w: 1.8, *run(b) { B.summon(b, 'crawler', 2 + (b.phase ? 0 : 1), 6); B.summon(b, pick(['salamander', 'frostwolf', 'spark']), 1, 6); yield 1.1; } },
+    { w: 2.4, *run(b, p) { for (let k = 0; k < 2 + (b.phase || 0); k++) { const a = Math.atan2(p.y - b.y, p.x - b.x); for (const o of k % 2 ? [-.35, .35] : [0]) alongLine(b.x, b.y, a + o, 9, 22, 14, b.atk, 'poison', .4, .07); Snd.play('slam'); yield .6; } yield .4; } },
+    { w: 2.2, *run(b) { const s = pick([-1, 1]); let o = rand(TAU); for (let i = 0; i < 22; i++) { for (let k = 0; k < 3 + (b.phase || 0); k++) Combat.shoot({ x: b.x, y: b.y - 20, a: o + k / (3 + (b.phase || 0)) * TAU, spd: 86, dmg: b.atk * .65, el: 'poison', life: 4.5 }); if (i % 3 === 0) Snd.play('shoot'); o += .2 * s; yield .1; } } },
+    { phase: 1, w: 2.2, *run(b, p) { for (let i = 0; i < 7; i++) { Combat.lob(b.x, b.y - 30, p.x + rand(-85, 85), p.y + rand(-60, 60), .75, '#c4f04a', (X, Y) => { Snd.play('splash'); Combat.zone({ x: X, y: Y, r: 26, t: 6, kind: 'poison', el: 'poison', dmg: b.atk * .2, mine: false }); }); yield .13; } Combat.shockwave(b.x, b.y, 230, 115, b.atk, 'poison', .4); yield 1.1; } },
+    { phase: 2, w: 2.8, *run(b, p) { for (let i = 0; i < 2; i++) { yield* B.leap(b, p.x, p.y, 56, 1.2, .8); B.ring(b, 16, 95, { el: 'poison' }, i * .2); yield .55; } } },
+    { phase: 2, w: 1.8, *run(b, p) { b.flash = .4; Snd.play('devour'); FX.text(b.x, b.y - b.h, 'INHALE', '#ff7a9a'); for (let t = 0; t < 1.5; t += b.dt) { const a = Math.atan2(b.y - p.y, b.x - p.x); if (!p.air && p.dashT <= 0) G.map.move(p, Math.cos(a) * 62 * b.dt, Math.sin(a) * 62 * b.dt); FX.part(b.x + rand(-110, 110), b.y + rand(-80, 80), Math.cos(a) * 60, Math.sin(a) * 60, .4, '#ff9ab0', 2); yield 0; } Combat.circle(b.x, b.y, 70, .5, b.atk * 1.4, 'poison'); yield 1.2; } } ] },
+});

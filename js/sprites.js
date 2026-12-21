@@ -325,6 +325,7 @@ function buildTileset(b) {
   if (b.decor === 'web') { const p = new Px(20, 20); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; p.line(10, 10, 10 + Math.cos(a) * 9, 10 + Math.sin(a) * 9, '#8a86a0'); } for (const r of [4, 8]) for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, n = (i + 1) / 8 * TAU; p.line(10 + Math.cos(a) * r, 10 + Math.sin(a) * r, 10 + Math.cos(n) * r, 10 + Math.sin(n) * r, '#6a6682'); } D.push(p.canvas(), p.canvas()); const e = new Px(12, 12); e.ell(6, 7, 4, 5, ['#8a86a0', '#c8c4d8', '#f0eef8']); D.push(e.outline(b.floor[0]).canvas()); }
   if (b.decor === 'rune') { const p = new Px(20, 20); for (let i = 0; i < 40; i++) { const a = i / 40 * TAU; p.set(10 + Math.cos(a) * 8, 10 + Math.sin(a) * 8, b.accent); } p.line(10, 5, 14, 13, b.accent); p.line(14, 13, 5, 9, b.accent); p.line(10, 5, 6, 13, b.accent); D.push(p.canvas(), p.canvas()); }
   if (b.decor === 'vein') for (let k = 0; k < 2; k++) { const p = new Px(22, 18); let x = 11, y = 9; for (let i = 0; i < 26; i++) { p.rect(x, y, 2, 1, i % 5 ? b.accent : '#ffb0c0'); x = clamp(x + randInt(-2, 2), 1, 19); y = clamp(y + randInt(-1, 1), 1, 16); } D.push(p.canvas()); }
+  if (b.decor === 'ice') for (const h of [10, 7]) { const p = new Px(16, 14); for (const [x, k] of [[3, h - 4], [7, h], [11, h - 3]]) { p.rect(x, 13 - k, 3, k, '#7fcdf5'); p.rect(x, 13 - k, 1, k, '#e6fbff'); p.set(x + 1, 12 - k, '#ffffff'); } D.push(p.outline(b.floor[0]).canvas()); }
   T.decal = D;
   return T;
 }

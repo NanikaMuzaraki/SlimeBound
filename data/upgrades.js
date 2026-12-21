@@ -12,7 +12,7 @@ const STAT_INFO = {
   resFire: ['Fire resistance', 1], resIce: ['Ice resistance', 1], resPoison: ['Poison resistance', 1], resThunder: ['Lightning resistance', 1],
   burn: ['Burn chance', 1], chill: ['Chill chance', 1], venom: ['Poison chance', 1], shock: ['Shock chance', 1],
   thorns: ['Thorns damage', 1], explode: ['Corpse blast', 1], sticky: ['Slow on hit', 1], shield: ['Shield', 0], skillDmg: ['Skill damage', 1], range: ['Attack reach', 1],
-  shards: ['Glob shots', 0], dashDmg: ['Bounce damage', 1], revive: ['Revive', 0], devour: ['Devour threshold', 1], twin: ['Extra hit', 0],
+  shards: ['Glob shots', 0], dashDmg: ['Bounce damage', 1], revive: ['Revive', 0], devour: ['Devour threshold', 1], twin: ['Extra hit', 0], evade: ['Evasion', 1],
 };
 const UPGRADES = [
   { id: 'sharp', name: 'Sharp Gel', cat: 'Offense', icon: 'sword', r: 'common', max: 5, mods: { atkPct: .1 } },
@@ -49,9 +49,9 @@ const UPGRADES = [
   { id: 'king', name: 'Devourer King', cat: 'Absorption', icon: 'mouth', r: 'legendary', max: 1, mods: { devour: .15, essPct: .3 }, desc: 'Swallowing an enemy also grants +1 max HP.' },
   { id: 'twin', name: 'Twin Strike', cat: 'Offense', icon: 'sword', r: 'legendary', max: 1, mods: { twin: 1 }, desc: 'Every attack strikes a second time for 50% damage.' },
 ];
-/* Mutations. src: absorbing that monster 8 / 22 / 45 times grants levels 1 to 3. Others come from rare material.
+/* Mutations. src: absorbing that monster 14 / 36 / 70 times grants levels 1 to 3. Others come from rare material.
    syn: doubled for slimes of that element. */
-const MUTATION_STEPS = [8, 22, 45];
+const MUTATION_STEPS = [14, 36, 70];
 const MUTATIONS = {
   regen: { name: 'Rapid Regeneration', src: 'mushroom', icon: 'heart', color: '#ff7a8a', mods: { regen: .6 } },
   spikes: { name: 'Bone Spikes', src: 'skeleton', icon: 'skull', color: '#e9e4d0', mods: { thorns: .5, atkPct: .04 } },
@@ -65,9 +65,34 @@ const MUTATIONS = {
   livewire: { name: 'Live Wire', src: 'spark', icon: 'bolt', color: '#ffe14a', syn: 'thunder', mods: { resThunder: .2, thunder: .12, shock: .08 } },
   stickyskin: { name: 'Sticky Surface', icon: 'trap', color: '#5fd8a0', mods: { sticky: .25, def: 2 }, desc: 'Attacks can slow enemies.' },
   explosive: { name: 'Explosive Death', icon: 'skull', color: '#ff8a3c', syn: 'fire', mods: { explode: .5 }, desc: 'Defeated enemies burst.' },
+  muscles: { name: 'Enhanced Muscles', src: 'wolf', icon: 'sword', color: '#b0a8c4', mods: { atkPct: .06, critDmg: .05 } },
+  phasing: { name: 'Phasing Gel', src: 'ghost', icon: 'bounce', color: '#c8d8f0', mods: { evade: .04, spdPct: .02 } },
+  furnace: { name: 'Furnace Belly', src: 'salamander', icon: 'flame', color: '#f0602c', syn: 'fire', mods: { fire: .1, thorns: .3 } },
+  plates: { name: 'Magma Plates', src: 'magma', icon: 'shield', color: '#ff8a3c', mods: { maxHp: 15, def: 2 } },
+  pelt: { name: 'Winter Pelt', src: 'frostwolf', icon: 'shield', color: '#a8d8f8', syn: 'ice', mods: { resIce: .15, shield: 8 } },
+  toxicbody: { name: 'Toxic Body', src: 'crawler', icon: 'drop', color: '#c83a7a', syn: 'poison', mods: { venom: .12, poison: .08 } },
+  elemheart: { name: 'Elemental Heart', src: 'drake', steps: [1, 2, 3], icon: 'star', color: '#ffe58a', mods: { elem: .15, resFire: .08, resIce: .08, resPoison: .08, resThunder: .08 } },
+  magnet: { name: 'Soul Magnet', icon: 'gem', color: '#7ef0e0', mods: { magnet: .8, essPct: .1 } },
+  phoenix: { name: 'Phoenix Cell', trial: 'fire', icon: 'flame', color: '#ffd35a', syn: 'fire', mods: { fire: .1, regen: .6 } },
+  permafrost: { name: 'Permafrost', trial: 'ice', icon: 'snow', color: '#dffaff', syn: 'ice', mods: { ice: .1, dr: .02 } },
+  patientzero: { name: 'Patient Zero', trial: 'poison', icon: 'skull', color: '#c4f04a', syn: 'poison', mods: { poison: .1, lifesteal: .008 } },
+  stormheart: { name: 'Stormheart', trial: 'thunder', icon: 'bolt', color: '#fff7a0', syn: 'thunder', mods: { thunder: .1, asPct: .06 } },
   absorber: { name: 'Enhanced Absorption', icon: 'mouth', color: '#ff7a9a', mods: { essPct: .25, devour: .05, magnet: .4 } },
   giant: { name: 'Gigantism', icon: 'heart', color: '#86ea78', mods: { hpPct: .15, range: .1 } },
   frenzy: { name: 'Feeding Frenzy', icon: 'sword', color: '#ff5a6e', syn: 'thunder', mods: { asPct: .12, lifesteal: .01 } },
+};
+const MUTATION_RARITY = { regen: 'common', spikes: 'common', muscles: 'common', stickyskin: 'common', acid: 'uncommon', keeneye: 'uncommon', wings: 'uncommon', hardened: 'uncommon', plates: 'uncommon', pelt: 'uncommon', magnet: 'uncommon', absorber: 'uncommon', emberheart: 'rare', marrow: 'rare', livewire: 'rare', toxicbody: 'rare', furnace: 'rare', phasing: 'rare', arcane: 'rare', giant: 'rare', frenzy: 'epic', explosive: 'epic', elemheart: 'legendary', phoenix: 'legendary', permafrost: 'legendary', patientzero: 'legendary', stormheart: 'legendary' };
+const mutSteps = k => MUTATIONS[k].steps || MUTATION_STEPS;
+/* Holding both parents creates the combination, on top of the parents. */
+const FUSIONS = {
+  fortress: { name: 'Living Fortress', of: ['hardened', 'regen'], icon: 'shield', color: '#b3b2b8', mods: { def: 5, regen: 1.2, dr: .04 } },
+  predator: { name: 'Toxic Predator', of: ['acid', 'toxicbody'], icon: 'skull', color: '#c4f04a', mods: { poison: .2, lifesteal: .015 } },
+  stormdash: { name: 'Storm Dash', of: ['wings', 'livewire'], icon: 'bounce', color: '#ffe14a', mods: { dashDmg: .8, shock: .1 } },
+  burningacid: { name: 'Burning Acid', of: ['emberheart', 'acid'], icon: 'flame', color: '#ffb03c', mods: { burn: .15, venom: .15, elem: .08 } },
+  devourer: { name: 'Essence Devourer', of: ['absorber', 'magnet'], icon: 'mouth', color: '#ff7a9a', mods: { devour: .08, essPct: .25, maxHp: 20 } },
+  apex: { name: 'Apex Hunter', of: ['muscles', 'keeneye'], icon: 'eye', color: '#ff5a6e', mods: { crit: .08, atkPct: .1 } },
+  whiteout: { name: 'Whiteout', of: ['marrow', 'phasing'], icon: 'snow', color: '#dffaff', mods: { evade: .05, chill: .15 } },
+  volcano: { name: 'Walking Volcano', of: ['furnace', 'plates'], icon: 'meteor', color: '#ff5a3c', mods: { thorns: .8, explode: .4 } },
 };
 const ACHIEVEMENTS = {
   firstMeal: { name: 'First Meal', desc: 'Absorb your first enemy', reward: 10, icon: 'mouth' },
@@ -77,7 +102,7 @@ const ACHIEVEMENTS = {
   slayer: { name: 'Boss Slayer', desc: 'Defeat your first boss', reward: 40, icon: 'skull' },
   untouch: { name: 'Untouchable', desc: 'Defeat a boss without taking damage', reward: 100, icon: 'shield' },
   ancient: { name: 'Ancient Being', desc: 'Reach a final evolution', reward: 120, icon: 'crown' },
-  conqueror: { name: 'Dungeon Conqueror', desc: 'Defeat the Dungeon Core', reward: 250, icon: 'star' },
+  conqueror: { name: 'Dungeon Conqueror', desc: 'Defeat the Primordial Core', reward: 250, icon: 'star' },
   raider: { name: 'Raid Leader', desc: 'Defeat a raid boss', reward: 60, icon: 'crown' },
   fullraid: { name: 'Clear Party of One', desc: 'Defeat all five raid bosses', reward: 250, icon: 'crown' },
   secret: { name: 'Curious Goo', desc: 'Find a secret room', reward: 30, icon: 'eye' },
@@ -86,6 +111,14 @@ const ACHIEVEMENTS = {
   rich: { name: 'Hoarder', desc: 'Carry 300 gold', reward: 40, icon: 'coin' },
   allpaths: { name: 'Prismatic', desc: 'Discover all four elemental paths', reward: 120, icon: 'gem' },
 };
+Object.assign(ACHIEVEMENTS, {
+  fused: { name: 'Better Together', desc: 'Create a mutation combination', reward: 60, icon: 'dna' },
+  drakeeater: { name: 'Spicy, Then Cold', desc: 'Consume a Prism Drake', reward: 80, icon: 'mouth' },
+  wave10: { name: 'Standing Wobble', desc: 'Clear 10 waves in Survival', reward: 80, icon: 'shield' },
+  wave25: { name: 'Immovable Jelly', desc: 'Clear 25 waves in Survival', reward: 200, icon: 'shield' },
+  rush: { name: 'Everyone, One at a Time', desc: 'Complete Boss Rush', reward: 300, icon: 'crown' },
+  smith: { name: 'Homemade', desc: 'Raise an item to Legendary', reward: 80, icon: 'gem' },
+});
 /* Permanent upgrades bought with banked essence. */
 const ANCESTRAL = {
   vigor: { name: 'Ancestral Vigor', icon: 'heart', color: '#ff7a8a', max: 5, cost: 40, mods: { maxHp: 10 } },

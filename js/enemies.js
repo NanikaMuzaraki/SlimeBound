@@ -2,16 +2,16 @@
 /* Enemy state machine: idle > chase > windup > attack > recover, plus retreat for ranged types. */
 class Enemy {
   constructor(type, x, y, o = {}) {
-    const d = this.def0 = ENEMIES[type] || BOSSES[type], f = G.floor - 1, c = G.corruption; this.type = type; this.boss = !!BOSSES[type]; this.elite = !!o.elite;
-    const hm = this.boss ? 1 + .3 * c : (1 + .6 * f + .13 * f * f) * (1 + .3 * c), am = this.boss ? 1 + .2 * c : (1 + .24 * f) * (1 + .2 * c);
+    const d = this.def0 = ENEMIES[type] || BOSSES[type], f = G.floor - 1, c = G.corruption, L = G.loop; this.type = type; this.boss = !!BOSSES[type]; this.elite = !!o.elite;
+    const hm = this.boss ? (1 + .3 * c) * (L ? Math.max(1, 30000 / d.hp) * Math.pow(2, L) : 1) * (G.mode === 'rush' ? .8 : 1) : (1 + .6 * f + .13 * f * f) * (1 + .3 * c) * (L ? (1 + 7 / (f + 1)) * Math.pow(1.7, L) : 1), am = this.boss ? (1 + .2 * c) * (L ? Math.max(1, 28 / d.atk) * Math.pow(1.5, L) : 1) : (1 + .24 * f) * (1 + .2 * c) * (L ? (1 + 1.6 / (f + 1)) * Math.pow(1.45, L) : 1);
     this.maxHp = this.hp = Math.round(d.hp * hm * (o.elite ? 3.2 : 1) * (o.hp || 1)); this.atk = d.atk * am * (o.elite ? 1.35 : 1); this.def = d.def + f * .5; this.el = d.el || (o.elite && d.eliteEl) || null;
     this.scale = d.scale || (o.elite ? 1.5 : 1); this.r = d.r * (o.elite ? 1.35 : 1); this.br = this.boss ? 7 : Math.min(7, d.r); this.name = o.elite ? d.elite : d.name;
     this.affix = o.elite ? o.affix || pick(Object.keys(ELITE_AFFIXES)) : null; if (this.affix === 'shielded') this.guard = 8;
-    const im = SPR[d.art][0]; this.h = im.height * this.scale; this.color = this.boss ? '#ff8a7a' : Object.values(ART[d.art].pal)[0];
+    const im = SPR[d.art][0]; this.h = im.height * this.scale; this.color = this.boss ? '#ff8a7a' : d.color || Object.values(ART[d.art].pal)[0];
     Object.assign(this, { x, y, kx: 0, ky: 0, state: 'idle', st: 0, cd: rand(.3, 1.2), aim: 0, t: rand(9), alert: !!o.alert, wait: rand(2, 3.4), spawnT: o.spawn ? .8 : 0, side: chance(.5) ? 1 : -1, wx: 0, wy: 0, wt: 0, flash: 0, burnT: 0, burnD: 0, poiT: 0, poiN: 0, poiD: 0, chillT: 0, chillN: 0, freezeT: 0, stunT: 0, slowT: 0, dotT: 0, dead: false, moving: false, room: o.room, small: o.small, blink: 2, summonT: 5, z: 0 });
   }
-  sprite() { const s = SPR[this.def0.art]; if (this.def0.fly && s.length > 1) return s[Math.floor(this.t * 9) % 2]; return s[this.moving || this.boss ? Math.floor(this.t * (this.boss ? 3 : 7)) % s.length : 0]; }
-  get mode() { return this.def0.fly ? 1 : 0; }
+  sprite() { const s = SPR[this.art || this.def0.art]; if (this.def0.fly && s.length > 1) return s[Math.floor(this.t * 9) % 2]; return s[this.moving || this.boss ? Math.floor(this.t * (this.boss ? 3 : 7)) % s.length : 0]; }
+  get mode() { return this.def0.phase ? 2 : this.def0.fly ? 1 : 0; }
   walk(dx, dy, s, dt) { this.moving = true; return G.map.move(this, dx * s * dt, dy * s * dt, this.mode); }
   update(dt) {
     const p = G.p; if (this.spawnT > 0) { this.spawnT -= dt; if (this.spawnT <= 0) FX.burst(this.x, this.y - 6, '#c98af0', 10, 70); return; }
@@ -46,7 +46,7 @@ class Enemy {
     g.fillStyle = 'rgba(6,3,14,.38)'; const sw = Math.round(im.width * s * .62); g.fillRect(x - (sw >> 1), y, sw, 2); g.fillRect(x - (sw >> 1) + 2, y - 1, sw - 4, 4);
     if (this.elite) { g.globalAlpha = .3 + .12 * Math.sin(this.t * 4); const c = ELITE_AFFIXES[this.affix].color, G2 = glow(c); g.drawImage(G2, x - w * .9, y - h * 1.3, w * 1.8, h * 1.8); g.globalAlpha = 1; }
     const dx = Math.round(x - w / 2 + ox), dy = Math.round(y - h + 3 - fly - hop - bz), flip = this.def0.weapon && G.p.x < this.x;
-    g.drawImage(im, dx, dy, Math.round(w), Math.round(h));
+    if (this.fade < 1) g.globalAlpha = this.fade; g.drawImage(im, dx, dy, Math.round(w), Math.round(h)); g.globalAlpha = 1;
     if (this.flash > 0 || (wind && Math.floor(this.t * 14) % 2)) { g.globalAlpha = this.flash > 0 ? .85 : .35; g.drawImage(silhouette(im, '#ffffff'), dx, dy, Math.round(w), Math.round(h)); g.globalAlpha = 1; }
     const tint = this.freezeT > 0 ? ['#8fdcff', .65] : this.burnT > 0 ? ['#ff7a2c', .2] : this.poiT > 0 ? ['#a04fe0', .28] : this.chillT > 0 ? ['#8fdcff', .28] : null; if (tint) { g.globalAlpha = tint[1]; g.drawImage(silhouette(im, tint[0]), dx, dy, Math.round(w), Math.round(h)); g.globalAlpha = 1; }
     if (this.type === 'skeleton' || this.type === 'gatekeeper') { g.save(); g.translate(x + (flip ? -8 : 8) * s, y - 7 * s); g.scale(flip ? -s : s, s); g.rotate(wind ? -1.4 * q : this.state === 'attack' ? 1 : -.5); g.drawImage(OBJ.bone, -2, -3); g.restore(); }
@@ -54,7 +54,7 @@ class Enemy {
     if (this.stunT > .2 && this.freezeT <= 0) for (let i = 0; i < 3; i++) { const a = this.t * 6 + i * 2.1; g.fillStyle = '#ffe14a'; g.fillRect(x + Math.cos(a) * 9, y - h - 2 + Math.sin(a) * 3, 2, 2); }
     if (this.boss) Bosses.drawExtra(g, this, x, y);
     if (this.affix === 'shielded' && this.guard > 0) pixelRing(g, x, y - h * .4, w * .65, '#8ab4ff', 2, .8);
-    if (!this.boss && this.hp < this.maxHp || this.elite) { const bw = this.elite ? 34 : 18, bx = x - (bw >> 1), by = Math.round(y - h - 5 - fly); g.fillStyle = '#120d1c'; g.fillRect(bx - 1, by - 1, bw + 2, 4); g.fillStyle = this.elite ? '#ff8a3c' : '#e04468'; g.fillRect(bx, by, Math.max(0, Math.round(bw * this.hp / this.maxHp)), 2); if (this.elite) { drawText(g, this.name, x, by - 21, '#ffd35a'); drawText(g, ELITE_AFFIXES[this.affix].name, x, by - 11, ELITE_AFFIXES[this.affix].color); } }
+    if (!this.boss && this.hp < this.maxHp || this.elite) { const rare = this.def0.rare; const bw = this.elite || rare ? 34 : 18, bx = x - (bw >> 1), by = Math.round(y - h - 5 - fly); g.fillStyle = '#120d1c'; g.fillRect(bx - 1, by - 1, bw + 2, 4); g.fillStyle = this.elite ? '#ff8a3c' : '#e04468'; g.fillRect(bx, by, Math.max(0, Math.round(bw * this.hp / this.maxHp)), 2); if (rare) drawText(g, this.name, x, by - 11, '#ffe58a'); if (this.elite) { drawText(g, this.name, x, by - 21, '#ffd35a'); drawText(g, ELITE_AFFIXES[this.affix].name, x, by - 11, ELITE_AFFIXES[this.affix].color); } }
   }
 }
 const setState = (e, s, t = 0) => { e.state = s; e.st = t; };
@@ -81,7 +81,7 @@ const AI = {
     if (see && d < e.def0.range && e.cd <= 0) return windup(e, p); if (d > e.def0.range * .75 || !see) { const [x, y] = G.map.steer(e, p); e.walk(x, y, sp, dt); } else { const a = Math.atan2(p.y - e.y, p.x - e.x) + Math.PI / 2 * e.side; if (e.walk(Math.cos(a), Math.sin(a), sp * .5, dt)) e.side *= -1; }
   },
   golem(e, dt, sp, d, p) {
-    e.st -= dt; if (e.state === 'windup') { if (e.st <= 0) { setState(e, 'recover', .9); e.cd = e.def0.cd; Snd.play('slam'); G.shake(5); if (e.elite) for (let i = 0; i < 8; i++) Combat.shoot({ x: e.x, y: e.y - 4, a: i / 8 * TAU, spd: 90, dmg: e.atk * .6, el: 'fire' }); } return; }
+    e.st -= dt; if (e.state === 'windup') { if (e.st <= 0) { setState(e, 'recover', .9); e.cd = e.def0.cd; Snd.play('slam'); G.shake(5); const n = e.elite ? 10 : e.def0.burst || 0; for (let i = 0; i < n; i++) Combat.shoot({ x: e.x, y: e.y - 4, a: i / n * TAU, spd: 90, dmg: e.atk * .6, el: 'fire' }); } return; }
     if (e.state === 'recover') { if (e.st <= 0) setState(e, 'chase'); return; }
     if (d < e.def0.range + 4 && e.cd <= 0) { windup(e, p); return Combat.circle(e.x, e.y, 38 * (e.elite ? 1.3 : 1), e.def0.wind, e.atk, e.el || 'none'); } if (d > e.r + p.r + 3) { const [x, y] = G.map.steer(e, p); e.walk(x, y, sp, dt); }
   },
