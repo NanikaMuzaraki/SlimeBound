@@ -30,6 +30,7 @@ Title screen, Multiplayer. Leave the room code empty to open a new room, or type
 - The dungeon does not pause for menus.
 - If the host leaves, the longest-standing player takes over and the match continues. A player who drops out gets their slime back by rejoining with the same browser.
 - A shared run does not touch the saved solo Adventure run.
+- Started from a [Game Holder](https://nanikamuzaraki.github.io/GameLists/) room, the game joins by itself, using the names and host from that room.
 
 Players connect directly to each other with [Trystero](https://github.com/dmotz/trystero), loaded from `esm.sh` only when a room is joined. The version is pinned in `js/net.js`, because its API changes between releases. Some strict networks (offices, some mobile providers) refuse direct connections; supporting those needs a TURN server, added to `joinRoom` in `js/net.js`.
 

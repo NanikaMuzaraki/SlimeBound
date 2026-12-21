@@ -24,7 +24,7 @@ const Coop = {
   get hosting() { return G.coop && !G.guest; },
 
   /* ---------- Who I am ---------- */
-  profile() { const d = Save.data; return { name: d.name || 'Slime', char: d.lastChar, anc: d.ancestral, trials: Object.keys(d.trials) }; },
+  profile() { const d = Save.data; return { name: Lobby.name || d.name || 'Slime', char: d.lastChar, anc: d.ancestral, trials: Object.keys(d.trials) }; },
   checkProfile(d) {
     const anc = {}; for (const k in ANCESTRAL) { const v = d.anc && Object.hasOwn(d.anc, k) ? d.anc[k] : 0; if (Number.isInteger(v) && v > 0) anc[k] = Math.min(v, ANCESTRAL[k].max); }
     return { name: String(d.name || 'Slime').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 12) || 'Slime', char: Object.hasOwn(CHARACTERS, d.char) ? d.char : 'baby', anc, trials: Object.fromEntries((Array.isArray(d.trials) ? d.trials : []).filter(e => PATHS.includes(e)).map(e => [e, 1])) };

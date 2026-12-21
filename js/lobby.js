@@ -1,9 +1,10 @@
 'use strict';
 /* The multiplayer screen, invite links, and what the pause and results screens say in a shared run. */
 const Lobby = {
-  mode: 'adventure', corruption: 0, el: null, copied: false,
-  /* Opening an invite link joins its room. */
-  boot() { let code = ''; try { code = Net.clean(new URLSearchParams(location.search).get('room')); } catch (e) { /* no link */ } if (code.length >= 3) { UI.show('coop', { code }); Net.join(code); } },
+  mode: 'adventure', corruption: 0, el: null, copied: false, name: '',
+  /* Opening an invite link joins its room. The Game Holder website also sends the player's name, used for this visit only, and host=1 to
+     the one player who should open the room. If a match is already running there, Net makes that player a guest as usual. */
+  boot() { let code = '', host = false; try { const q = new URLSearchParams(location.search), n = q.get('name'); code = Net.clean(q.get('room')); host = q.get('host') === '1'; if (n) this.name = Coop.checkProfile({ name: n }).name; } catch (e) { /* no link */ } if (code.length >= 3) { UI.show('coop', { code }); Net.join(code, host); } },
   link() { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('room', Net.code); return u.href; },
   /* Keep the address in step, so refreshing the page returns to the room. */
   address() { try { const u = new URL(location.href), on = Net.status !== 'off'; if ((u.searchParams.get('room') || '') === (on ? Net.code : '')) return; if (on) u.searchParams.set('room', Net.code); else u.searchParams.delete('room'); history.replaceState(null, '', u.href); } catch (e) { /* not allowed for this kind of address */ } },
@@ -21,8 +22,8 @@ const Lobby = {
   },
   chars() { const d = Save.data; return `<div class="tabs">${Object.entries(CHARACTERS).filter(([k]) => d.chars[k]).map(([k, v]) => `<button class="tab ${k === d.lastChar ? 'on' : ''}" data-a="cochar:${k}">${v.name}</button>`).join('')}</div>`; },
   /* Text typed by players is added as text, never as markup. */
-  names() { UI.el.querySelectorAll('[data-name]').forEach(b => { const r = Net.roster[+b.dataset.name]; if (r) b.textContent = r.name; }); const n = $('#co-name'); if (n) n.value = Save.data.name; },
-  saveName() { const n = $('#co-name'); if (n) { Save.data.name = Coop.checkProfile({ name: n.value }).name; if (!n.value.trim()) Save.data.name = ''; Save.write(); } },
+  names() { UI.el.querySelectorAll('[data-name]').forEach(b => { const r = Net.roster[+b.dataset.name]; if (r) b.textContent = r.name; }); const n = $('#co-name'); if (n) n.value = this.name || Save.data.name; },
+  saveName() { const n = $('#co-name'); if (n) { this.name = ''; Save.data.name = Coop.checkProfile({ name: n.value }).name; if (!n.value.trim()) Save.data.name = ''; Save.write(); } },
 };
 Object.assign(UI.views, {
   coop() {
