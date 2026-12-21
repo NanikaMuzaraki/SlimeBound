@@ -27,6 +27,7 @@ Game progress does not move either, because it is stored in each browser. To tak
 - Solo play must stay as it is and make no internet requests.
 - Bosses and characters are original designs. Do not copy names, looks or story from existing works.
 - Do not publish the game anywhere other than this repository without asking.
+- Update this file at the end of every task: the status date, what is done, what was tested, and next steps. Say so here if some work is not pushed yet.
 
 ## How co-op works in the code
 
